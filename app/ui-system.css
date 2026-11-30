@@ -458,6 +458,9 @@ table td {
 
 /* Mobile thumb navigation: preserve desktop sidebar and the header's More menu. */
 @media (max-width: 640px) {
+  body .app-shell-root {
+    --kommee-mobile-nav-height: calc(65px + env(safe-area-inset-bottom, 0px));
+  }
   body .app-shell-root .chef-sidebar .sidebar-nav {
     position: fixed !important;
     z-index: 1200 !important;
@@ -468,7 +471,7 @@ table td {
     display: grid !important;
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     width: 100% !important;
-    height: calc(65px + env(safe-area-inset-bottom)) !important;
+    height: var(--kommee-mobile-nav-height) !important;
     min-height: 0 !important;
     margin: 0 !important;
     padding: 6px 8px calc(7px + env(safe-area-inset-bottom)) !important;
@@ -1145,4 +1148,19 @@ body .sidebar.chef-sidebar{background:linear-gradient(160deg,#214534,#315C46) !i
   body .kommee-mobile-home-shell .mobile-workspace-control { display: none !important; }
   body .kommee-mobile-home-shell .sidebar.chef-sidebar { height: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; }
   body .kommee-mobile-home-shell .main-content-root { padding-top: 0 !important; }
+}
+
+/* Keep mobile order actions above the persistent five-tab navigation. */
+@media (max-width: 640px) {
+  body .app-shell-root .quick-order-page .quick-order-footer,
+  body .app-shell-root .quick-order-page .receive-order-actions {
+    bottom: calc(var(--kommee-mobile-nav-height) + 10px) !important;
+  }
+  body .app-shell-root .quick-order-page .receive-order-actions {
+    padding-bottom: 10px;
+  }
+  /* The shell already reserves space for navigation; reserve the action bar too. */
+  body .app-shell-root .quick-order-page:has(.quick-order-footer, .receive-order-actions) {
+    padding-bottom: 120px;
+  }
 }
