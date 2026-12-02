@@ -70,9 +70,9 @@ cat > "$RES/values/kommee_colors.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="kommee_forest">#214534</color>
-    <color name="kommee_peach">#F08C72</color>
-    <color name="kommee_cream">#F7F5ED</color>
-    <color name="kommee_sage">#A9C9B4</color>
+    <color name="kommee_pink">#F33A98</color>
+    <color name="kommee_white">#FFFFFF</color>
+    <color name="kommee_lime">#B8F02A</color>
 </resources>
 EOF
 
@@ -85,19 +85,19 @@ cat > "$RES/drawable/kommee_launcher_foreground.xml" <<'EOF'
     android:viewportHeight="108">
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#A9C9B4"
+        android:strokeColor="#FFFFFF"
         android:strokeWidth="12"
         android:strokeLineCap="round"
         android:pathData="M37,29 L37,79" />
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#F7F5ED"
+        android:strokeColor="#F33A98"
         android:strokeWidth="11.5"
         android:strokeLineCap="round"
         android:pathData="M74,31 L49,54" />
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="#F08C72"
+        android:strokeColor="#B8F02A"
         android:strokeWidth="11.5"
         android:strokeLineCap="round"
         android:pathData="M50,55 L76,78" />
