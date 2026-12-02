@@ -84,7 +84,7 @@ public class MainActivity extends BridgeActivity {
         updateCheckActive = true;
         try {
             updateManager.getAppUpdateInfo()
-                .addOnSuccessListener(this, info -> {
+                .addOnSuccessListener(info -> {
                     updateCheckActive = false;
                     if (!foreground || isFinishing() || isDestroyed() || updateFlowActive) return;
                     if (info.installStatus() == InstallStatus.DOWNLOADED) {
@@ -109,7 +109,7 @@ public class MainActivity extends BridgeActivity {
                     prefs.edit().putLong("last_prompt", now).putInt("prompt_version", info.availableVersionCode()).apply();
                     startPlayUpdate(info, type);
                 })
-                .addOnFailureListener(this, failure -> updateCheckActive = false);
+                .addOnFailureListener(failure -> updateCheckActive = false);
         } catch (RuntimeException ignored) {
             updateCheckActive = false;
         }
