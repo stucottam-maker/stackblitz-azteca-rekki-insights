@@ -3,6 +3,7 @@ import "./ui-system.css";
 import "./recipe-readable.css";
 import "./marketing.css";
 import "./mobile-release-polish.css";
+import "./play-consumption-only.css";
 
 import type { Metadata } from "next";
 import Script from "next/script";
