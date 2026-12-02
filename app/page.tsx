@@ -80,6 +80,7 @@ export default function DashboardPage() {
     <div className="page metro-tile-page kommee-dashboard">
       <div className="metro-desktop-dashboard home-control-room">
         <Link href="/compliance" className="kommee-compliance-banner mb-4 flex items-center justify-between gap-4 rounded-2xl px-6 py-5 shadow-sm"><span><strong className="text-lg">✓ Compliance <small className="ml-2 rounded-full px-2 py-1 text-xs">BETA</small></strong><span className="mt-1 block text-sm">Food safety checks, records and daily logs</span></span><span aria-hidden="true" className="text-2xl">›</span></Link>
+        <Link href="/people" data-kommee-people-desktop="true" className="mb-4 flex items-center justify-between gap-4 rounded-2xl px-6 py-5 shadow-sm" style={{background:"#e5f0e8",color:"#214534",textDecoration:"none"}}><span><strong className="text-lg">People &amp; rotas</strong><span className="mt-1 block text-sm">Team, shifts, clocking in and leave</span></span><span aria-hidden="true" className="text-2xl">›</span></Link>
         <header className="metro-desktop-heading">
           <div><p>YOUR KITCHEN, AT A GLANCE</p><h1>Good to see you, Chef.</h1><span>Less admin. More cooking.</span></div>
           <Link href="/reports">Open full reports →</Link>
@@ -177,6 +178,12 @@ export default function DashboardPage() {
             <Link href="/compliance" style={{background:"#fff",border:"1px solid #edf0ed",borderRadius:22,minHeight:137,boxShadow:"0 4px 15px rgba(17,50,39,.06)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16,textDecoration:"none",color:"#182f27",fontWeight:750,fontSize:15,textAlign:"center",padding:12}}>
               <KommeeHomeIcon name="check" /><span>Compliance</span>
             </Link>
+<Link href="/people" data-kommee-people-tile="true" style={{background:"#fff",border:"1px solid #edf0ed",borderRadius:22,minHeight:137,boxShadow:"0 4px 15px rgba(17,50,39,.06)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16,textDecoration:"none",color:"#182f27",fontWeight:750,fontSize:15,textAlign:"center",padding:12}}>
+              <KommeeHomeIcon name="people" /><span>People &amp; rotas</span>
+            </Link>
+<Link href="/stock" style={{background:"#fff",border:"1px solid #edf0ed",borderRadius:22,minHeight:137,boxShadow:"0 4px 15px rgba(17,50,39,.06)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16,textDecoration:"none",color:"#182f27",fontWeight:750,fontSize:15,textAlign:"center",padding:12}}>
+              <KommeeHomeIcon name="box" /><span>Stock</span>
+            </Link>
             <Link href="/reports" style={{background:"#fff",border:"1px solid #edf0ed",borderRadius:22,minHeight:137,boxShadow:"0 4px 15px rgba(17,50,39,.06)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16,textDecoration:"none",color:"#182f27",fontWeight:750,fontSize:15,textAlign:"center",padding:12}}>
               <KommeeHomeIcon name="chart" /><span>Reports</span>
             </Link>
@@ -219,6 +226,7 @@ function KommeeHomeIcon({ name, small = false }: { name: string; small?: boolean
     box: <><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4l9 5"/></>,
     book: <><path d="M12 6c-2.6-1.7-6.1-1.8-9-1v14c2.9-.8 6.4-.7 9 1 2.6-1.7 6.1-1.8 9-1V5c-2.9-.8-6.4-.7-9 1z"/><path d="M12 6v14M6 9h3M15 9h3M6 12h3M15 12h3"/></>,
     chart: <><path d="M5 20v-6h3v6M11 20V9h3v11M17 20V4h3v16"/></>,
+    people: <><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6M21 20v-2a6 6 0 0 0-4-5.65"/></>,
     check: <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 12l3 3 5-6"/></>,
     building: <><path d="M4 21V5h16v16M8 9h2M14 9h2M8 13h2M14 13h2M9 21v-5h6v5"/></>,
     calculator: <><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6h8v4H8zM8 14h2M14 14h2M8 18h2M14 18h2"/></>,
