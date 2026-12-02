@@ -19,6 +19,7 @@ function loginDestination() {
 }
 
 export default function LoginPage() {
+  const [nativeLogin, setNativeLogin] = useState<boolean | null>(null);
   const [mode, setMode] = useState<LoginMode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -31,7 +32,9 @@ export default function LoginPage() {
     let active = true;
     const params = new URLSearchParams(window.location.search);
     setEmail(params.get("email") ?? "");
-    if (params.get("activate") === "1") setMode("activate");
+    const native = /\bKommeeAndroid\b/i.test(navigator.userAgent);
+    setNativeLogin(native);
+    if (!native && params.get("activate") === "1") setMode("activate");
 
     void supabase.auth.getSession()
       .then(({ data }) => {
@@ -75,6 +78,12 @@ export default function LoginPage() {
       return;
     }
 
+    if (mode === "activate" && /\bKommeeAndroid\b/i.test(navigator.userAgent)) {
+      setMode("signin");
+      setError("Ask your restaurant administrator to activate your access.");
+      setLoading(false);
+      return;
+    }
     if (mode === "activate") {
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: normalizedEmail,
@@ -109,7 +118,7 @@ export default function LoginPage() {
     if (signInError) {
       setError(
         signInError.message === "Invalid login credentials"
-          ? "We couldn’t sign you in. If this is your first time on Kommee, create your account below."
+          ? nativeLogin ? "We couldn’t sign you in. Ask your restaurant administrator for access or reset your password." : "We couldn’t sign you in. If this is your first time on Kommee, create your account below."
           : signInError.message
       );
       setLoading(false);
@@ -227,10 +236,10 @@ export default function LoginPage() {
 
           <button
             type="button"
-            className="login-mode-switch"
+            className="login-mode-switch" hidden={mode === "signin" && nativeLogin !== false}
             onClick={() => {
               if (mode === "forgot") switchMode("signin");
-              else if (mode === "signin") switchMode("activate");
+              else if (mode === "signin" && nativeLogin === false) switchMode("activate");
               else switchMode("signin");
             }}
           >
