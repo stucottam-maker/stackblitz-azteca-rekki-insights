@@ -109,7 +109,7 @@ export default function LoginPage() {
     if (signInError) {
       setError(
         signInError.message === "Invalid login credentials"
-          ? "We couldn’t sign you in. If this is your first time on Kommee, create your account below."
+          ? "We couldn’t sign you in. Check your email and password, or use Forgot password."
           : signInError.message
       );
       setLoading(false);
@@ -225,21 +225,15 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <button
-            type="button"
-            className="login-mode-switch"
-            onClick={() => {
-              if (mode === "forgot") switchMode("signin");
-              else if (mode === "signin") switchMode("activate");
-              else switchMode("signin");
-            }}
-          >
-            {mode === "forgot"
-              ? "← Back to sign in"
-              : mode === "signin"
-                ? "First time here? Create account"
-                : "Already activated? Sign in"}
-          </button>
+          {mode !== "signin" && (
+            <button
+              type="button"
+              className="login-mode-switch"
+              onClick={() => switchMode("signin")}
+            >
+              ← Back to sign in
+            </button>
+          )}
         </div>
 
         <p className="login-simple-footer">Orders · invoices · stock · recipe costs</p>
