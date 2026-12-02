@@ -1,4 +1,14 @@
 from pathlib import Path
+import json
+from urllib.parse import urlparse
+
+config = json.loads(Path('capacitor.config.json').read_text())
+base_url = config['server']['url'].rstrip('/')
+parsed = urlparse(base_url)
+if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.port or parsed.path or parsed.query or parsed.fragment:
+    raise SystemExit('Widget origin must be a plain HTTPS origin')
+if parsed.hostname != 'kommee.co.uk' and not parsed.hostname.endswith('.vercel.app'):
+    raise SystemExit('Unexpected Kommee widget origin')
 
 ROOT = Path("android/app/src/main")
 JAVA = ROOT / "java/uk/co/kommee/app"
@@ -12,16 +22,18 @@ files = {
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.webkit.WebView;
 
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    private static final String BASE_URL = "https://kommee.co.uk";
+    private static final String BASE_URL = "__KOMMEE_WIDGET_ORIGIN__";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(KommeeWidgetPlugin.class);
         super.onCreate(savedInstanceState);
+        WebView.setWebContentsDebuggingEnabled(false);
         routeWidgetIntent(getIntent());
     }
 
@@ -38,7 +50,10 @@ public class MainActivity extends BridgeActivity {
         if (path == null || !path.startsWith("/") || getBridge() == null || getBridge().getWebView() == null) {
             return;
         }
-        final String url = BASE_URL + path;
+        if (!path.equals("/") && !path.equals("/orders") && !path.equals("/invoices/upload") && !path.equals("/stock") && !path.equals("/reports") && !path.equals("/recipes") && !path.equals("/insights")) {
+            return;
+        }
+        final String url = BASE_URL + (path.equals("/") ? "/?app=1" : path);
         getBridge().getWebView().postDelayed(() -> getBridge().getWebView().loadUrl(url), 120);
     }
 }
@@ -431,7 +446,7 @@ public class ManagerOverviewWidget extends AppWidgetProvider {
 }
 
 for path, content in files.items():
-    path.write_text(content.strip() + "\n")
+    path.write_text(content.replace("__KOMMEE_WIDGET_ORIGIN__", base_url).strip() + "\n")
 
 manifest = ROOT / "AndroidManifest.xml"
 text = manifest.read_text()
