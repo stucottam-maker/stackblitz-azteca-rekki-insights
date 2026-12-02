@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Kommee",
     short_name: "Kommee",
     description: "Your kitchen’s right hand. Less admin. More cooking.",
-    start_url: "/",
+    start_url: "/?app=1",
     scope: "/",
     display: "standalone",
     background_color: "#315C46",
