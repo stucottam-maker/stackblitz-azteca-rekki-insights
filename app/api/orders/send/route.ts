@@ -151,6 +151,9 @@ function orderHtml(order: PurchaseOrder, organisationName: string, config: Order
 export async function POST(request: Request) {
   try {
     const { organisationId, siteId, user } = await requireOrganisation(request);
+    if (organisationId === "3a327991-668d-4f3f-b650-ac248f48b7c5" || user.app_metadata?.kommee_demo === true) {
+      return NextResponse.json({ error: "Demo purchase orders can be saved but are not sent to real suppliers." }, { status: 403 });
+    }
     const body = await request.json();
     const order = body.order as PurchaseOrder;
     const settings = (body.settings ?? {}) as Partial<OrganisationSettings>;
