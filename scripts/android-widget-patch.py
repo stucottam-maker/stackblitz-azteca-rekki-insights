@@ -23,18 +23,124 @@ files = {
 import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.WebView;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.android.play.core.appupdate.AppUpdateInfo;
+import com.google.android.play.core.appupdate.AppUpdateManager;
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
+import com.google.android.play.core.appupdate.AppUpdateOptions;
+import com.google.android.play.core.install.model.AppUpdateType;
+import com.google.android.play.core.install.model.InstallStatus;
+import com.google.android.play.core.install.model.UpdateAvailability;
 
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     private static final String BASE_URL = "__KOMMEE_WIDGET_ORIGIN__";
+    private static final long REMINDER_INTERVAL_MS = 24L * 60L * 60L * 1000L;
+    private AppUpdateManager updateManager;
+    private boolean updateFlowActive;
+    private boolean updateCheckActive;
+    private boolean foreground;
+    private boolean restartPromptShown;
+    private final ActivityResultLauncher<IntentSenderRequest> updateLauncher =
+        registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(),
+            result -> { updateFlowActive = false; });
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(KommeeWidgetPlugin.class);
         super.onCreate(savedInstanceState);
         WebView.setWebContentsDebuggingEnabled(false);
+        // Preview APKs and sideloaded installs must continue working without Play.
+        if ("uk.co.kommee.app".equals(getPackageName())) {
+            try {
+                updateManager = AppUpdateManagerFactory.create(this);
+            } catch (RuntimeException ignored) {
+                updateManager = null;
+            }
+        }
         routeWidgetIntent(getIntent());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        foreground = true;
+        checkPlayUpdate();
+    }
+
+    @Override
+    protected void onPause() {
+        foreground = false;
+        super.onPause();
+    }
+
+    private void checkPlayUpdate() {
+        if (updateManager == null || updateFlowActive || updateCheckActive) return;
+        updateCheckActive = true;
+        try {
+            updateManager.getAppUpdateInfo()
+                .addOnSuccessListener(this, info -> {
+                    updateCheckActive = false;
+                    if (!foreground || isFinishing() || isDestroyed() || updateFlowActive) return;
+                    if (info.installStatus() == InstallStatus.DOWNLOADED) {
+                        offerRestart();
+                        return;
+                    }
+                    if (info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
+                        if (info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) startPlayUpdate(info, AppUpdateType.IMMEDIATE);
+                        return;
+                    }
+                    if (info.updateAvailability() != UpdateAvailability.UPDATE_AVAILABLE) return;
+                    if (info.installStatus() == InstallStatus.PENDING || info.installStatus() == InstallStatus.DOWNLOADING
+                            || info.installStatus() == InstallStatus.INSTALLING) return;
+                    int type = info.updatePriority() == 5 && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)
+                        ? AppUpdateType.IMMEDIATE : AppUpdateType.FLEXIBLE;
+                    if (!info.isUpdateTypeAllowed(type)) return;
+                    SharedPreferences prefs = getSharedPreferences("kommee_updates", MODE_PRIVATE);
+                    long now = System.currentTimeMillis();
+                    long previous = prefs.getLong("last_prompt", 0L);
+                    int previousVersion = prefs.getInt("prompt_version", -1);
+                    if (previousVersion == info.availableVersionCode() && now >= previous && now - previous < REMINDER_INTERVAL_MS) return;
+                    prefs.edit().putLong("last_prompt", now).putInt("prompt_version", info.availableVersionCode()).apply();
+                    startPlayUpdate(info, type);
+                })
+                .addOnFailureListener(this, failure -> updateCheckActive = false);
+        } catch (RuntimeException ignored) {
+            updateCheckActive = false;
+        }
+    }
+
+    private void startPlayUpdate(AppUpdateInfo info, int type) {
+        try {
+            updateFlowActive = true;
+            if (!updateManager.startUpdateFlowForResult(info, updateLauncher, AppUpdateOptions.newBuilder(type).build())) {
+                updateFlowActive = false;
+            }
+        } catch (RuntimeException ignored) {
+            updateFlowActive = false;
+        }
+    }
+
+    private void offerRestart() {
+        if (restartPromptShown || !foreground || isFinishing() || isDestroyed()) return;
+        restartPromptShown = true;
+        // Never restart in the middle of an invoice or stock count without consent.
+        new AlertDialog.Builder(this)
+            .setTitle("Kommee update ready")
+            .setMessage("Your update is downloaded. Restart Kommee when you have saved your work.")
+            .setPositiveButton("Restart now", (dialog, which) -> {
+                try {
+                    updateManager.completeUpdate().addOnFailureListener(this, error ->
+                        android.widget.Toast.makeText(this, "Update couldn't finish. Try again later.", android.widget.Toast.LENGTH_LONG).show());
+                } catch (RuntimeException ignored) {}
+            })
+            .setNegativeButton("Later", null)
+            .show();
     }
 
     @Override
@@ -475,5 +581,14 @@ if ".QuickActionsWidget" not in text:
     text = text.replace("</application>", receivers + "\n    </application>", 1)
     manifest.write_text(text)
 
+gradle = Path("android/app/build.gradle")
+gradle_source = gradle.read_text()
+play_dependency = "implementation 'com.google.android.play:app-update:2.1.0'"
+if play_dependency not in gradle_source:
+    if "dependencies {" not in gradle_source:
+        raise SystemExit("Cannot locate Android app dependencies block")
+    gradle.write_text(gradle_source.replace("dependencies {", "dependencies {\n    " + play_dependency, 1))
+
+print("Kommee Play in-app updates configured")
 print("Kommee Android widgets installed into generated project")
 print(manifest.read_text())
