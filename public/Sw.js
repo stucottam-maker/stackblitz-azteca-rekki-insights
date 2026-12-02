@@ -1,4 +1,4 @@
-const CACHE_NAME = "kommee-static-v1";
+const CACHE_NAME = "kommee-static-v2";
 const OFFLINE_URL = "/offline.html";
 const STATIC_BOOTSTRAP = [OFFLINE_URL, "/kommee-icon.svg"];
 
