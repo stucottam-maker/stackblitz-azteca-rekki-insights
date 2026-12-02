@@ -13,6 +13,25 @@ import WorkspaceProvider from "./WorkspaceProvider";
 
 export default function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [nativePlayApp, setNativePlayApp] = useState<boolean | null>(null);
+  const blockedRoutes = ["/welcome", "/pricing", "/join", "/checkout", "/billing", "/subscribe", "/subscription", "/features", "/solutions", "/integrations", "/about", "/demo"];
+  const blockedPlayRoute = blockedRoutes.some(path => pathname === path || pathname.startsWith(path + "/"));
+  useEffect(() => {
+    const native = /\bKommeeAndroid\b/i.test(navigator.userAgent);
+    setNativePlayApp(native);
+    if (native && blockedPlayRoute) window.location.replace("/?app=1");
+    if (!native) return;
+    const guard = (event: MouseEvent) => {
+      const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!anchor) return;
+      const url = new URL(anchor.getAttribute("href") || "", window.location.href);
+      const paymentHost = url.hostname === "stripe.com" || url.hostname.endsWith(".stripe.com");
+      const paymentPath = url.origin === window.location.origin && blockedRoutes.some(path => url.pathname === path || url.pathname.startsWith(path + "/"));
+      if (paymentHost || paymentPath) { event.preventDefault(); event.stopImmediatePropagation(); }
+    };
+    document.addEventListener("click", guard, true);
+    return () => document.removeEventListener("click", guard, true);
+  }, [pathname, blockedPlayRoute]);
   const isAuthScreen = pathname === "/login" || pathname === "/reset-password";
   const [marketingRoot, setMarketingRoot] = useState<boolean | null>(null);
 
@@ -30,6 +49,7 @@ export default function AppFrame({ children }: { children: React.ReactNode }) {
     setMarketingRoot(isPublicHost && !launchApp && !nativeWebView);
   }, [pathname]);
 
+  if (blockedPlayRoute && nativePlayApp === true) return null;
   const publicMarketingRoute = ["/welcome", "/pricing", "/demo", "/join"].includes(pathname);
   if (publicMarketingRoute || (pathname === "/" && marketingRoot === true)) {
     return <>{children}</>;
