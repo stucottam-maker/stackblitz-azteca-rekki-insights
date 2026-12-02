@@ -63,7 +63,7 @@ jobs:
           cfg["android"]["webContentsDebuggingEnabled"] = False
           cfg["android"]["allowMixedContent"] = False
           cfg["server"]["cleartext"] = False
-          cfg["server"]["url"] = "https://stackblitz-azteca-rekki-insights-ggbxsqq61.vercel.app" if os.environ["BUILD_KIND"] == "preview" else "https://kommee.co.uk"
+          cfg["server"]["url"] = "https://stackblitz-azteca-rekki-insights-2f3t1likr.vercel.app" if os.environ["BUILD_KIND"] == "preview" else "https://kommee.co.uk"
           p.write_text(json.dumps(cfg, indent=2) + "\n")
           PY
 
