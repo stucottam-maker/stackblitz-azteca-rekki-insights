@@ -1,0 +1,13 @@
+html.kommee-native-android .km-site .km-nav,
+html.kommee-native-android .km-site .km-header-actions,
+html.kommee-native-android .km-site .km-footer nav,
+html.kommee-native-android a[href*="checkout.stripe.com"],
+html.kommee-native-android a[href*="buy.stripe.com"],
+html.kommee-native-android a[href*="billing.stripe.com"],
+html.kommee-native-android a[href="/pricing"],
+html.kommee-native-android a[href^="/pricing?"],
+html.kommee-native-android a[href="/join"],
+html.kommee-native-android a[href^="/join?"],
+html.kommee-native-android a[href^="/checkout"],
+html.kommee-native-android a[href^="/subscribe"] {display:none!important;}
+.login-mode-switch[hidden]{display:none!important;}
