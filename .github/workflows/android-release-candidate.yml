@@ -6,7 +6,7 @@ on:
       version_code:
         description: 'Version code (must exceed every previous Play upload)'
         required: true
-        default: '100'
+        default: '101'
         type: string
       version_name:
         description: 'Public version name'
@@ -63,7 +63,7 @@ jobs:
           cfg["android"]["webContentsDebuggingEnabled"] = False
           cfg["android"]["allowMixedContent"] = False
           cfg["server"]["cleartext"] = False
-          cfg["server"]["url"] = "https://stackblitz-azteca-rekki-insights-2f3t1likr.vercel.app" if os.environ["BUILD_KIND"] == "preview" else "https://kommee.co.uk"
+          cfg["server"]["url"] = "https://stackblitz-azteca-rekki-insights-kqaib78cn.vercel.app" if os.environ["BUILD_KIND"] == "preview" else "https://kommee.co.uk"
           p.write_text(json.dumps(cfg, indent=2) + "\n")
           PY
 
@@ -234,7 +234,7 @@ jobs:
       - name: Set version and isolate test installation
         env:
           BUILD_KIND: ${{ matrix.kind }}
-          VERSION_CODE: ${{ inputs.version_code || '100' }}
+          VERSION_CODE: ${{ inputs.version_code || '101' }}
           VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
         run: |
           python3 - <<'PY'
