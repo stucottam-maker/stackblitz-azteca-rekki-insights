@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useWorkspace } from "./components/WorkspaceProvider";
+import KitchenLogo from "./components/KitchenLogo";
 import { useEffect, useMemo, useState } from "react";
 
 import { formatCurrency, generateInsights } from "./data/insights";
@@ -140,7 +141,7 @@ export default function DashboardPage() {
           <div aria-hidden="true" style={{position:"absolute",right:20,top:112,width:112,height:112,borderRadius:"50%",backgroundImage:"url(https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=400&q=85)",backgroundSize:"cover",backgroundPosition:"center",boxShadow:"0 0 0 5px rgba(255,255,255,.16)",opacity:1}} />
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:45,position:"relative",zIndex:1}}>
             <div style={{display:"flex",alignItems:"center",gap:9}}>
-              <svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><path d="M19 19C7 18 4 9 7 3c10-2 16 5 12 16Z" fill="#e58b77"/><path d="M21 19C22 7 30 3 37 6c1 10-6 16-16 13Z" fill="#8cce9d"/><path d="M19 21C7 22 3 30 6 37c10 1 16-6 13-16Z" fill="#55bb9b"/><path d="M21 21c1 12 9 16 16 13 1-10-6-16-16-13Z" fill="#f0c5a4"/></svg>
+              <KitchenLogo size={37} />
               <strong style={{fontSize:29,letterSpacing:"-1.1px",lineHeight:1,color:"#fff"}}>Kommee</strong>
             </div>
             
