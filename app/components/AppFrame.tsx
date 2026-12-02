@@ -17,6 +17,12 @@ export default function AppFrame({ children }: { children: React.ReactNode }) {
   const [marketingRoot, setMarketingRoot] = useState<boolean | null>(null);
 
   useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("kommee-native-android", /\bKommeeAndroid\b/i.test(navigator.userAgent));
+    return () => root.classList.remove("kommee-native-android");
+  }, []);
+
+  useEffect(() => {
     const host = window.location.hostname.toLowerCase();
     const isPublicHost = host === "kommee.co.uk" || host === "www.kommee.co.uk";
     const launchApp = new URLSearchParams(window.location.search).get("app") === "1";

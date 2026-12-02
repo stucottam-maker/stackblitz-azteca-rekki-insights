@@ -165,7 +165,7 @@ export default function MenuPage() {
           <p className="page-description">
             {hasMenu
               ? "Selling prices are connected to saved menu recipes and invoice-derived ingredient costs."
-              : `${activeWorkspace?.organisationName ?? "This restaurant"} has a clean menu workspace with no dishes yet.`}
+              : "Add recipes and selling prices to start tracking food costs."}
           </p>
         </div>
         <Link className="primary-button" href="/recipes">Recipes</Link>
@@ -181,7 +181,7 @@ export default function MenuPage() {
           <p className="stat-label">Recipes costed</p>
           <p className="stat-value">{loading ? "—" : costedItems}</p>
           <p className="stat-change warning">
-            {hasMenu ? `${totalItems - costedItems} still incomplete` : "Starts clean"}
+            {hasMenu ? `${totalItems - costedItems} still incomplete` : "Add your first recipe"}
           </p>
         </article>
         <article className="stat-card">
@@ -201,11 +201,12 @@ export default function MenuPage() {
           <article className="panel menu-section-panel">
             <div className="panel-header">
               <div>
-                <p className="panel-kicker">Clean workspace</p>
+                <p className="panel-kicker">Get started</p>
                 <h2>No menu items yet</h2>
                 <p>
                   Add menu items and connect recipes to start tracking selling prices and food costs for this restaurant.
                 </p>
+                <Link href="/recipes" className="secondary-inline-button">Go to recipes</Link>
               </div>
             </div>
           </article>

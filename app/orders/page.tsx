@@ -802,7 +802,9 @@ export default function OrdersPage() {
                       <button type="button" className="secondary-inline-button" onClick={() => applyPreviousOrder(order)}>Repeat</button>
                       {order.status === "Draft" && (
                         <>
-                          <button type="button" className="secondary-inline-button" disabled={sending} onClick={() => void sendTestOrder(order)}>Send TEST to my email</button>
+                          {order.supplier.trim().toUpperCase() === "DEMO SUPPLIER - DO NOT ORDER" && (
+                            <button type="button" className="secondary-inline-button" disabled={sending} onClick={() => void sendTestOrder(order)}>Send test email</button>
+                          )}
                           <button type="button" className="primary-button" disabled={sending} onClick={() => void sendOrder(order)}>
                             {sending ? "Sending…" : "Send now"}
                           </button>

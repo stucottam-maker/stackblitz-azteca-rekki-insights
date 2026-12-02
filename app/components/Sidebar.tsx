@@ -33,6 +33,13 @@ const links: readonly NavLink[] = [
 const mobilePrimaryNames = new Set(["Dashboard", "Orders", "Invoices", "Stock"]);
 const mobileMoreNames = ["Recipes", "Suppliers", "Ingredients", "Menu", "Reports", "Insights", "Compliance", "Restaurants"] as const;
 
+function workspaceLabel(organisation: string, site: string) {
+  const org = organisation.trim();
+  const name = site.trim();
+  if (!org || org.toLowerCase() === name.toLowerCase()) return name || org;
+  return name ? `${org} · ${name}` : org;
+}
+
 function initials(name: string) {
   return name
     .split(/\s+/)
@@ -58,7 +65,7 @@ export default function Sidebar({ active }: SidebarProps) {
           value: `${organisation.organisationId}.${site.id}`,
           organisationId: organisation.organisationId,
           siteId: site.id,
-          label: `${organisation.organisationName} · ${site.name}`,
+          label: workspaceLabel(organisation.organisationName, site.name),
         }))
       ),
     [availableWorkspaces]
@@ -235,7 +242,7 @@ export default function Sidebar({ active }: SidebarProps) {
             ) : (
               <div className="restaurant-name">
                 {activeWorkspace
-                  ? `${activeWorkspace.organisationName} · ${activeWorkspace.siteName}`
+                  ? workspaceLabel(activeWorkspace.organisationName, activeWorkspace.siteName)
                   : "No restaurant selected"}
               </div>
             )}

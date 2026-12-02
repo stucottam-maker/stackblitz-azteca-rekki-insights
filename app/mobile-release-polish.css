@@ -1,0 +1,151 @@
+/* Mobile release polish. Keep this after the legacy theme imports. */
+@media (max-width: 640px) {
+  :root {
+    --kommee-nav-height: calc(65px + env(safe-area-inset-bottom, 0px));
+  }
+  html { scroll-padding-bottom: calc(var(--kommee-nav-height) + 24px); }
+  /* Older edge-to-edge WebViews may report a zero CSS safe-area inset. */
+  html.kommee-native-android {
+    --kommee-status-inset: max(24px, env(safe-area-inset-top, 0px));
+    scroll-padding-top: calc(var(--kommee-status-inset) + 12px);
+  }
+  html.kommee-native-android body {
+    padding-top: var(--kommee-status-inset) !important;
+  }
+  html.kommee-native-android body::before {
+    content: "";
+    position: fixed;
+    z-index: 2000;
+    inset: 0 0 auto;
+    height: var(--kommee-status-inset);
+    background: #214534;
+    pointer-events: none;
+  }
+  html.kommee-native-android body > .app-shell.app-shell-root > .sidebar.chef-sidebar {
+    top: var(--kommee-status-inset) !important;
+    padding-top: 8px !important;
+  }
+  html.kommee-native-android body > .app-shell.kommee-mobile-home-shell > .sidebar.chef-sidebar {
+    padding: 0 !important;
+  }
+  body .app-shell-root .main-content-root {
+    padding-bottom: calc(var(--kommee-nav-height) + 46px) !important;
+    min-width: 0;
+    scroll-padding-bottom: calc(var(--kommee-nav-height) + 24px);
+  }
+  body .app-shell-root .chef-sidebar .sidebar-nav {
+    box-sizing: border-box !important;
+    height: var(--kommee-nav-height) !important;
+  }
+  body .app-shell-root .chef-sidebar .mobile-more-menu {
+    bottom: calc(var(--kommee-nav-height) + 10px) !important;
+  }
+  body .app-shell-root .quick-order-footer,
+  body .app-shell-root .receive-order-actions,
+  body .app-shell-root .people-page .people-header-actions {
+    bottom: calc(var(--kommee-nav-height) + 8px) !important;
+  }
+
+  /* Stack the invoice inbox heading and filters; keep every tab visible. */
+  .app-shell-root .invoices-page-panel .invoice-toolbar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  .app-shell-root .invoices-page-panel .invoice-toolbar > *,
+  .app-shell-root .invoices-page-panel .ap-toolbar-actions {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .app-shell-root .invoices-page-panel .ap-toolbar-actions {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+  .app-shell-root .invoices-page-panel .ap-filters {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    gap: 3px !important;
+    box-sizing: border-box !important;
+  }
+  .app-shell-root .invoices-page-panel .ap-filters button {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    padding: 5px 2px !important;
+    min-height: 44px !important;
+    font-size: 12px !important;
+    white-space: normal !important;
+  }
+  .app-shell-root .ki-v2-invoices .stat-card {
+    background: #fffdf8 !important;
+    border-color: #dce6dc !important;
+  }
+
+  /* Keep the main stock actions in reach without four rows of buttons. */
+  body .app-shell-root .chef-stock-page .stock-header-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  body .app-shell-root .chef-stock-page .stock-header-actions > button {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 44px !important;
+    padding: 8px 6px !important;
+    font-size: 12px !important;
+    white-space: normal !important;
+  }
+  body .app-shell-root .chef-stock-page .stock-header-actions > button:only-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Match the operational screens while preserving the rota table's scroll. */
+  .app-shell-root .people-page {
+    min-height: 0;
+    background: transparent !important;
+    padding: 8px 0 24px !important;
+    color: #20364a;
+  }
+  .app-shell-root .people-page .people-header {
+    gap: 10px;
+  }
+  .app-shell-root .people-page .people-header h1 {
+    color: #20364a;
+    font-size: clamp(23px, 6vw, 29px) !important;
+    line-height: 1.15;
+  }
+  .app-shell-root .people-page .people-kicker {
+    color: #315c46 !important;
+  }
+  .app-shell-root .people-page .people-tabs {
+    display: grid;
+    grid-template-columns: .75fr 1fr 1.35fr;
+    width: 100%;
+    max-width: 100%;
+    gap: 4px;
+    margin: 18px 0 14px;
+    box-sizing: border-box;
+    background: #e5f0e8;
+  }
+  .app-shell-root .people-page .people-tabs button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 5px 3px;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .app-shell-root .ki-v2-compliance .kommee-compliance-banner {
+    background: #315c46 !important;
+  }
+}
