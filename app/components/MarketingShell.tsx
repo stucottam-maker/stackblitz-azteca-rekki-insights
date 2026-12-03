@@ -16,6 +16,10 @@ export function MarketingIcon({ name, size = 24 }: { name: string; size?: number
     arrow: <><path d="M4 12h16m-7-7 7 7-7 7"/></>,
     check: <path d="m4 12 5 5L20 6"/>,
     spark: <><path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z"/></>,
+    message: <><path d="M4 4h16v12H8l-4 4V4Z"/><path d="M8 8h8M8 12h5"/></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h3M14 14h3M7 18h3"/></>,
+    swap: <><path d="M4 7h13l-3-3M20 17H7l3 3M17 4l3 3-3 3M7 14l-3 3 3 3"/></>,
+    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{strokes[name] || strokes.spark}</svg>;
 }
@@ -25,7 +29,7 @@ export function MarketingShell({
   active,
 }: {
   children: ReactNode;
-  active?: "pricing" | "features" | "about";
+  active?: "pricing" | "features" | "about" | "connect";
 }) {
   return (
     <div className="km-site">
@@ -39,6 +43,7 @@ export function MarketingShell({
             <Link className={active === "features" ? "km-current" : ""} href="/#features">Features</Link>
             <Link className={active === "pricing" ? "km-current" : ""} href="/pricing">Pricing</Link>
             <Link href="/#teams">For teams</Link>
+            <Link className={active === "connect" ? "km-current" : ""} href="/connect">Connect</Link>
             <Link className={active === "about" ? "km-current" : ""} href="/#about">About</Link>
           </nav>
           <div className="km-header-actions">
@@ -52,7 +57,7 @@ export function MarketingShell({
         <div className="km-container km-footer-inner">
           <div><strong>kommee<span className="km-dot">.</span></strong><span>Your kitchen’s right hand.</span></div>
           <nav aria-label="Footer navigation">
-            <Link href="/pricing">Pricing</Link><Link href="/demo">Explore demo</Link><Link href="/join">Join a kitchen</Link><a href="/login">Log in</a>
+            <Link href="/pricing">Pricing</Link><Link href="/connect">Kommee Connect</Link><Link href="/demo">Explore demo</Link><Link href="/join">Join a kitchen</Link><a href="/login">Log in</a>
           </nav>
           <small>© 2026 Kommee. Built for hospitality.</small>
         </div>
