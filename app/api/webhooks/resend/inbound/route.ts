@@ -39,6 +39,17 @@ function numberOrNull(value: unknown) {
   return Number.isFinite(number) ? number : null;
 }
 
+function validPriceDate(value: unknown): string | null {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(value + "T00:00:00Z");
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
+  return value <= new Date().toISOString().slice(0, 10) ? value : null;
+}
+
+function validPriceUnit(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 function defaultDueDate(invoiceDate: unknown) {
   if (typeof invoiceDate !== "string" || !invoiceDate) return null;
   const date = new Date(`${invoiceDate}T12:00:00`);
@@ -120,7 +131,7 @@ async function saveForReview(
 
   const { data: products, error: productsError } = await serviceSupabase
     .from("supplier_products")
-    .select("id,ingredient_id,supplier_product_name")
+    .select("id,ingredient_id,supplier_product_name,latest_price,price_unit,updated_at")
     .eq("organisation_id", context.organisationId)
     .eq("supplier_id", supplier.id)
     .limit(5000);
@@ -128,6 +139,7 @@ async function saveForReview(
 
   const productMap = new Map<string, any>((products || []).map((product) => [normaliseName(product.supplier_product_name), product]));
   const lineRows: Record<string, unknown>[] = [];
+  const priceDate = validPriceDate(invoice.invoiceDate);
 
   for (const item of Array.isArray(invoice.lineItems) ? invoice.lineItems : []) {
     const productName = String(item.product || item.description || "Unknown product").trim();
@@ -135,7 +147,12 @@ async function saveForReview(
     const quantity = numberOrNull(item.quantity);
     const unitPrice = numberOrNull(item.unitPrice);
     const lineTotal = numberOrNull(item.total);
-    const latestPrice = unitPrice ?? (lineTotal !== null && quantity !== null && quantity > 0 ? lineTotal / quantity : null);
+    const extractedPrice = unitPrice ?? (lineTotal !== null && quantity !== null && quantity > 0 ? lineTotal / quantity : null);
+    const priceUnit = validPriceUnit(item.priceUnit);
+    const consistentTotal = unitPrice === null || lineTotal === null || quantity === null ||
+      Math.abs(unitPrice * quantity - lineTotal) <= Math.max(0.02, Math.abs(lineTotal) * 0.01);
+    const latestPrice = priceDate && priceUnit && extractedPrice !== null && extractedPrice > 0 &&
+      quantity !== null && quantity > 0 && consistentTotal ? extractedPrice : null;
     let product = productMap.get(key);
 
     if (!product) {
@@ -145,20 +162,51 @@ async function saveForReview(
           organisation_id: context.organisationId,
           supplier_id: supplier.id,
           supplier_product_name: productName,
-          price_unit: item.priceUnit || item.pack || null,
+          price_unit: priceUnit || validPriceUnit(item.pack),
           latest_price: latestPrice,
         })
-        .select("id,ingredient_id,supplier_product_name")
+        .select("id,ingredient_id,supplier_product_name,latest_price,price_unit,updated_at")
         .single();
       if (error || !data) throw error || new Error("Could not create supplier product");
       product = data;
       productMap.set(key, data);
-    } else if (latestPrice !== null) {
-      const { error } = await serviceSupabase
-        .from("supplier_products")
-        .update({ latest_price: latestPrice, price_unit: item.priceUnit || item.pack || null, updated_at: new Date().toISOString() })
-        .eq("id", product.id);
-      if (error) throw error;
+    } else if (latestPrice !== null && priceDate && priceUnit) {
+      // Never overwrite a known catalogue price with a different/unknown unit.
+      const sameUnit = String(product.price_unit ?? "").trim().toLowerCase() === priceUnit.toLowerCase();
+      if (sameUnit || (product.latest_price === null && !product.price_unit)) {
+        // Check all locations in the organisation: catalogue prices are organisation-scoped.
+        const { data: recentLines, error: dateError } = await serviceSupabase
+          .from("invoice_lines")
+          .select("id,invoice:invoices!inner(invoice_date)")
+          .eq("supplier_product_id", product.id)
+          .eq("invoice.organisation_id", context.organisationId)
+          .neq("invoice_id", savedInvoice.id)
+          .gte("invoice.invoice_date", priceDate)
+          .limit(1);
+        if (dateError) throw dateError;
+        const { data: historicalLines, error: historyError } = await serviceSupabase
+          .from("invoice_lines")
+          .select("id,invoice:invoices!inner(invoice_date)")
+          .eq("supplier_product_id", product.id)
+          .eq("invoice.organisation_id", context.organisationId)
+          .neq("invoice_id", savedInvoice.id)
+          .not("invoice.invoice_date", "is", null)
+          .limit(1);
+        if (historyError) throw historyError;
+        const unprovenNewerPrice = product.latest_price !== null && !historicalLines?.length &&
+          String(product.updated_at ?? "").slice(0, 10) > priceDate;
+        if (!recentLines?.length && !unprovenNewerPrice) {
+          // Compare-and-set prevents overwriting a concurrent catalogue change.
+          const { error } = await serviceSupabase
+            .from("supplier_products")
+            .update({ latest_price: latestPrice, price_unit: priceUnit, updated_at: new Date().toISOString() })
+            .eq("id", product.id)
+            .eq("organisation_id", context.organisationId)
+            .eq("supplier_id", supplier.id)
+            .eq("updated_at", product.updated_at);
+          if (error) throw error;
+        }
+      }
     }
 
     lineRows.push({
@@ -220,12 +268,20 @@ export async function POST(request: Request) {
   if (routeError) throw routeError;
   const route = routes?.[0];
   if (!route) return NextResponse.json({ accepted: true, ignored: "Unknown inbound address" });
+  if (routes?.some((other) => other.organisation_id !== route.organisation_id || other.site_id !== route.site_id)) {
+    console.warn("Inbound invoice rejected: ambiguous restaurant routing");
+    return NextResponse.json({ accepted: true, ignored: "Ambiguous inbound restaurant" });
+  }
 
   const { data: existing } = await serviceSupabase
     .from("inbound_invoice_emails")
-    .select("id,status")
+    .select("id,status,organisation_id,site_id")
     .eq("resend_email_id", data.email_id)
     .maybeSingle();
+  if (existing && (existing.organisation_id !== route.organisation_id || existing.site_id !== route.site_id)) {
+    console.warn("Inbound invoice rejected: original restaurant differs");
+    return NextResponse.json({ accepted: true, ignored: "Inbound route mismatch" });
+  }
   if (existing && !["failed", "received"].includes(existing.status)) {
     return NextResponse.json({ accepted: true, duplicate: true });
   }
