@@ -150,3 +150,47 @@
 .km-pos-provider img{width:28px;height:28px;object-fit:contain;border-radius:5px;flex:none}
 .km-pos-names .km-pos-provider span{padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit}
 @media(max-width:760px){.km-pos-names .km-pos-provider{gap:7px;padding:9px 10px}.km-pos-provider img{width:23px;height:23px}}
+
+
+/* Kommee Connect */
+.km-connect-main{background:#fbf8f1}
+.km-connect-hero{background:radial-gradient(circle at 82% 18%,rgba(240,140,114,.22),transparent 32%),linear-gradient(135deg,#fbf8f1 0%,#f1eee5 100%);border-bottom:1px solid var(--km-line)}
+.km-connect-hero-grid{min-height:610px;display:grid;grid-template-columns:54% 46%;align-items:center;gap:38px;padding-top:62px;padding-bottom:66px}
+.km-connect-copy h1{font-size:clamp(56px,5.4vw,78px);line-height:.98;letter-spacing:-3.3px;margin:13px 0 22px;color:var(--km-deep)}
+.km-connect-badge{display:inline-flex;align-items:center;padding:8px 12px;border-radius:999px;background:#f2d4c7;color:#8b3e29;font-size:10px;font-weight:900;letter-spacing:1.3px;margin-bottom:18px}
+.km-connect-lead{font-size:19px;line-height:1.58;color:#40554a;max-width:620px}
+.km-connect-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.km-connect-note{font-size:13px;font-weight:700;color:#607168;margin-top:24px}
+.km-connect-preview{display:flex;justify-content:center;align-items:center}
+.km-connect-phone{width:min(390px,100%);background:#f8f8f3;border:9px solid #1d2923;border-radius:34px;padding:0 17px 18px;box-shadow:0 32px 70px rgba(20,50,37,.22);transform:rotate(2deg);overflow:hidden}
+.km-connect-phone-head{margin:0 -17px 15px;padding:23px 21px 17px;background:#123e2e;color:#fff;display:flex;align-items:end;justify-content:space-between;gap:12px}
+.km-connect-phone-head strong{font-size:23px}.km-connect-phone-head span{display:block;font-size:11px;color:#c8ddd0;margin-top:3px}
+.km-connect-phone-head .km-connect-live{font-size:10px;color:#a9e3b9;margin:0}
+.km-connect-channel{font-size:13px;font-weight:900;color:#254b39;padding:8px 5px;border-bottom:1px solid #e7e9e4}
+.km-connect-message{display:grid;grid-template-columns:40px 1fr;gap:10px;padding:14px 4px;border-bottom:1px solid #ecece7}
+.km-connect-avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#d7e9de;color:#194a36;font-size:11px;font-weight:900}
+.km-connect-avatar-alt{background:#f1ddd4;color:#7f402d}
+.km-connect-message strong{font-size:12px}.km-connect-message p{font-size:12px;line-height:1.42;color:#53655b;margin-top:3px}
+.km-connect-shift{display:grid;grid-template-columns:28px 1fr 18px;gap:9px;align-items:center;background:#fff;border:1px solid #e4e7e1;border-radius:12px;padding:13px;margin-top:15px;color:#27523d}
+.km-connect-shift strong{font-size:12px}.km-connect-shift span{display:block;font-size:10px;color:#738177;margin-top:2px}
+.km-connect-compose{margin-top:14px;background:#fff;border:1px solid #dfe3dd;border-radius:12px;padding:12px 14px;color:#8a958e;font-size:11px;display:flex;justify-content:space-between}
+.km-connect-principle{background:#123b2c;color:#fff;padding:68px 0}
+.km-connect-principle-grid{display:grid;grid-template-columns:38% 62%;gap:45px;align-items:center}
+.km-connect-principle h2,.km-connect-section-head h2,.km-connect-roadmap h2{font-size:clamp(35px,3.6vw,50px);line-height:1.08;letter-spacing:-1.7px;margin:0}
+.km-connect-products{display:grid;grid-template-columns:1fr 38px 1fr;gap:12px;align-items:stretch}
+.km-connect-products article{background:#f9f6ee;color:#17382c;border-radius:17px;padding:25px}
+.km-connect-products .km-connect-product-connect{background:#e6efe8}
+.km-connect-product-label{font-size:10px;font-weight:900;letter-spacing:1.5px;color:#b75135}
+.km-connect-products h3{font-size:24px;margin:10px 0 8px}.km-connect-products p{font-size:13px;line-height:1.55;color:#5d6f64}
+.km-connect-plus{display:grid;place-items:center;font-size:30px;color:#e79a7f}
+.km-connect-features{padding:78px 0 88px;background:#fbf8f1}
+.km-connect-section-head{max-width:730px;margin-bottom:38px}.km-connect-section-head>p:last-child{font-size:16px;color:#627268;margin-top:15px}
+.km-connect-feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.km-connect-feature-card{background:#fff;border:1px solid #e7dfd3;border-radius:17px;padding:25px;min-height:214px}
+.km-connect-feature-icon{width:45px;height:45px;border-radius:13px;background:#e7efe7;color:#246144;display:grid;place-items:center}
+.km-connect-feature-card h3{font-size:20px;margin:18px 0 9px}.km-connect-feature-card p{font-size:13px;line-height:1.6;color:#627267}
+.km-connect-roadmap{background:#f1eadf;padding:54px 0 60px;border-top:1px solid #e3d9ca}
+.km-connect-roadmap-inner{display:flex;align-items:center;justify-content:space-between;gap:45px}.km-connect-roadmap-inner>div{max-width:740px}
+.km-connect-roadmap p{font-size:14px;line-height:1.65;color:#5f7065;margin-top:15px}.km-connect-badge-light{background:#e6e0d5;color:#56645b;margin-bottom:15px}
+@media(max-width:900px){.km-connect-hero-grid,.km-connect-principle-grid{grid-template-columns:1fr}.km-connect-hero-grid{padding-top:48px}.km-connect-preview{margin-top:10px}.km-connect-principle-grid{gap:28px}.km-connect-feature-grid{grid-template-columns:repeat(2,1fr)}.km-connect-roadmap-inner{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.km-connect-hero-grid{min-height:0;padding-bottom:48px}.km-connect-copy h1{font-size:52px}.km-connect-lead{font-size:17px}.km-connect-phone{max-width:350px;transform:none}.km-connect-products{grid-template-columns:1fr}.km-connect-plus{height:28px}.km-connect-feature-grid{grid-template-columns:1fr}.km-connect-features{padding:55px 0 62px}.km-connect-principle{padding:52px 0}}
