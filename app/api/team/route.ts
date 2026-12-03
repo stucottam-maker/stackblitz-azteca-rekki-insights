@@ -115,24 +115,35 @@ export async function POST(request: Request) {
     }
 
     const sites = await organisationSites(organisationId);
-    const site = sites.find((item) => item.id === siteId) ?? sites[0];
+    const site = siteId ? sites.find((item) => item.id === siteId) : sites[0];
     if (!site) return NextResponse.json({ error: "No site is configured for this restaurant." }, { status: 400 });
 
     const existingUser = await findAuthUserByEmail(email);
     if (existingUser) {
+      const { data: existingMembership, error: existingMembershipError } = await serviceSupabase
+        .from("organisation_members")
+        .select("role")
+        .eq("organisation_id", organisationId)
+        .eq("user_id", existingUser.id)
+        .maybeSingle();
+      if (existingMembershipError) throw existingMembershipError;
+      if (existingMembership) {
+        return NextResponse.json({ error: "This account already has restaurant access. Manage existing staff through the team editor." }, { status: 409 });
+      }
       const { error: profileError } = await serviceSupabase.from("profiles").upsert({
         id: existingUser.id,
         full_name: fullName || existingUser.user_metadata?.full_name || null,
-      });
+      }, { onConflict: "id", ignoreDuplicates: true });
       if (profileError) throw profileError;
 
-      const { error: memberError } = await serviceSupabase.from("organisation_members").upsert({
+      const { data: newMembership, error: memberError } = await serviceSupabase.from("organisation_members").upsert({
         organisation_id: organisationId,
         user_id: existingUser.id,
         role: organisationRole,
         is_staff: true,
-      }, { onConflict: "organisation_id,user_id" });
+      }, { onConflict: "organisation_id,user_id", ignoreDuplicates: true }).select("user_id").maybeSingle();
       if (memberError) throw memberError;
+      if (!newMembership) return NextResponse.json({ error: "This account already has restaurant access." }, { status: 409 });
 
       const { error: siteError } = await serviceSupabase.from("site_memberships").upsert({
         site_id: site.id,
@@ -189,18 +200,25 @@ export async function PATCH(request: Request) {
 
     const { data: current, error: currentError } = await serviceSupabase
       .from("organisation_members")
-      .select("role")
+      .select("role,is_staff")
       .eq("organisation_id", organisationId)
       .eq("user_id", userId)
       .maybeSingle();
     if (currentError) throw currentError;
-    if (!current) return NextResponse.json({ error: "Team member not found." }, { status: 404 });
+    if (!current || !current.is_staff) return NextResponse.json({ error: "Team member not found." }, { status: 404 });
     if (current.role === "owner" && actorRole !== "owner") {
       return NextResponse.json({ error: "Only an owner can change another owner's access." }, { status: 403 });
     }
+    if (current.role === "owner" && organisationRole !== "owner") {
+      const { count, error } = await serviceSupabase.from("organisation_members")
+        .select("id", { count: "exact", head: true })
+        .eq("organisation_id", organisationId).eq("role", "owner");
+      if (error) throw error;
+      if ((count ?? 0) <= 1) return NextResponse.json({ error: "The restaurant must keep at least one owner." }, { status: 400 });
+    }
 
     const sites = await organisationSites(organisationId);
-    const site = sites.find((item) => item.id === siteId) ?? sites[0];
+    const site = siteId ? sites.find((item) => item.id === siteId) : sites[0];
     if (!site) return NextResponse.json({ error: "No site is configured." }, { status: 400 });
 
     const { error: memberError } = await serviceSupabase
@@ -235,12 +253,13 @@ export async function DELETE(request: Request) {
 
     const { data: member, error: memberLoadError } = await serviceSupabase
       .from("organisation_members")
-      .select("role")
+      .select("role,is_staff")
       .eq("organisation_id", organisationId)
       .eq("user_id", userId)
       .maybeSingle();
     if (memberLoadError) throw memberLoadError;
     if (!member) return NextResponse.json({ removed: true });
+    if (!member.is_staff) return NextResponse.json({ error: "This access is not a staff membership." }, { status: 403 });
     if (member.role === "owner" && actorRole !== "owner") {
       return NextResponse.json({ error: "Only an owner can remove another owner." }, { status: 403 });
     }
