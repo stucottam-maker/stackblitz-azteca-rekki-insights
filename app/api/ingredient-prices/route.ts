@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { measure } from "../../lib/packMeasure";
 
 import {
   authErrorResponse,
@@ -131,24 +132,6 @@ function matchScore(ingredient: string, product: string) {
   }
 
   return Math.max(0, Math.min(100, best));
-}
-
-function measure(value?: string | null) {
-  const text = (value ?? "").toLowerCase().replace(/×/g, "x");
-  const match = text.match(/(?:^|[^\d.,])(?:(\d+)\s*x\s*)?(\d+(?:[.,]\d+)?)\s*(kilograms?|kg|grams?|g|litres?|liters?|ltr|ml|l)\b/);
-  if (!match) return null;
-
-  // Reject ambiguous thousands separators and complex pack specifications.
-  if (/\d+[.,]\d{3}(?=[.,]\d)/.test(text)) return null;
-  const count = match[1] ? Number(match[1]) : 1;
-  const amount = count * Number(match[2].replace(",", "."));
-  const unit = match[3];
-  if (!Number.isFinite(amount) || amount <= 0 || count <= 0) return null;
-
-  if (["kg", "kilogram", "kilograms"].includes(unit)) return { amount, unit: "kg" as const };
-  if (["g", "gram", "grams"].includes(unit)) return { amount: amount / 1000, unit: "kg" as const };
-  if (["ltr", "litre", "litres", "liter", "liters", "l"].includes(unit)) return { amount, unit: "L" as const };
-  return { amount: amount / 1000, unit: "L" as const };
 }
 
 function normalisePrice(line: Line): NormalisedPrice | null {
