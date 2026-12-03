@@ -85,10 +85,7 @@ async function canUseSite(userId: string, organisationId: string, siteId: string
     (row) => first(row.site)?.organisation_id === organisationId
   );
 
-  return (
-    assignedInOrganisation.length === 0 ||
-    assignedInOrganisation.some((row) => row.site_id === siteId)
-  );
+  return assignedInOrganisation.some((row) => row.site_id === siteId);
 }
 
 export async function requireOrganisation(request: Request) {
@@ -147,6 +144,16 @@ export async function requireOrganisation(request: Request) {
 
   if (requested?.siteId) {
     siteQuery = siteQuery.eq("id", requested.siteId);
+  } else if (membership.role !== "owner" && membership.role !== "admin") {
+    const { data: assigned, error: assignmentError } = await serviceSupabase
+      .from("site_memberships").select("site_id")
+      .eq("user_id", authData.user.id);
+    if (assignmentError) throw assignmentError;
+    const assignedIds = (assigned ?? []).map((entry) => entry.site_id);
+    if (!assignedIds.length) {
+      throw Object.assign(new Error("No restaurant has been assigned to your account."), { status: 403 });
+    }
+    siteQuery = siteQuery.in("id", assignedIds);
   }
 
   const { data: sites, error: siteError } = await siteQuery.limit(1);
@@ -196,8 +203,8 @@ export function authErrorResponse(error: unknown) {
   return {
     status,
     message:
-      status === 500
-        ? err?.message || "Server error"
+      status >= 500
+        ? "The server could not complete this request. Please try again or contact support."
         : err?.message || "Unauthorized",
   };
 }
