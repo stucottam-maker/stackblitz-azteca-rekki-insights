@@ -50,6 +50,23 @@ export function MarketingShell({
             <a className="km-header-login" href="/login">Log in</a>
             <Link className="km-btn km-btn-accent km-header-get" href="/join">Get started</Link>
           </div>
+
+          <details className="km-mobile-menu">
+            <summary aria-label="Open menu">
+              <span />
+              <span />
+              <span />
+            </summary>
+            <nav aria-label="Mobile navigation">
+              <Link href="/welcome#features">Features</Link>
+              <Link href="/pricing">Pricing</Link>
+              <Link href="/welcome#teams">For teams</Link>
+              <Link href="/connect">Kommee Connect</Link>
+              <Link href="/welcome#about">About</Link>
+              <Link className="km-mobile-menu-primary" href="/join">Get started</Link>
+              <a href="/login">Log in</a>
+            </nav>
+          </details>
         </div>
       </header>
       {children}
