@@ -134,12 +134,16 @@ function matchScore(ingredient: string, product: string) {
 }
 
 function measure(value?: string | null) {
-  const match = clean(value).match(/(\d+(?:\.\d+)?)\s*(kg|kilogram|kilograms|g|gram|grams|ltr|litre|litres|liter|liters|l|ml)/);
+  const text = (value ?? "").toLowerCase().replace(/×/g, "x");
+  const match = text.match(/(?:^|[^\d.,])(?:(\d+)\s*x\s*)?(\d+(?:[.,]\d+)?)\s*(kilograms?|kg|grams?|g|litres?|liters?|ltr|ml|l)\b/);
   if (!match) return null;
 
-  const amount = Number(match[1]);
-  const unit = match[2];
-  if (!Number.isFinite(amount) || amount <= 0) return null;
+  // Reject ambiguous thousands separators and complex pack specifications.
+  if (/\d+[.,]\d{3}(?=[.,]\d)/.test(text)) return null;
+  const count = match[1] ? Number(match[1]) : 1;
+  const amount = count * Number(match[2].replace(",", "."));
+  const unit = match[3];
+  if (!Number.isFinite(amount) || amount <= 0 || count <= 0) return null;
 
   if (["kg", "kilogram", "kilograms"].includes(unit)) return { amount, unit: "kg" as const };
   if (["g", "gram", "grams"].includes(unit)) return { amount: amount / 1000, unit: "kg" as const };
@@ -176,7 +180,7 @@ function normalisePrice(line: Line): NormalisedPrice | null {
   if (/\b(each|ea)\b/.test(rawUnit)) return { price, unit: "each" };
   if (/\bbunch\b/.test(rawUnit)) return { price, unit: "bunch" };
 
-  const numericPack = rawUnit.match(/^\d+(?:\.\d+)?$/);
+  const numericPack = (line.price_unit || line.pack || "").trim().match(/^\d+$/);
   if (numericPack && Number(numericPack[0]) > 1) {
     return { price: price / Number(numericPack[0]), unit: "each" };
   }
@@ -204,7 +208,7 @@ function mappingMatches(mapping: Mapping, supplier: string, product: string) {
 
 export async function POST(req: Request) {
   try {
-    const { organisationId } = await requireOrganisation(req);
+    const { organisationId, siteId } = await requireOrganisation(req);
     const body = await req.json();
     const ingredientNames: string[] = Array.from(
       new Set<string>(
@@ -222,6 +226,7 @@ export async function POST(req: Request) {
       .from("invoices")
       .select("id,supplier_id,invoice_number,invoice_date")
       .eq("organisation_id", organisationId)
+      .eq("site_id", siteId)
       .eq("status", "approved")
       .order("invoice_date", { ascending: false })
       .limit(1000);
@@ -245,6 +250,7 @@ export async function POST(req: Request) {
         .from("workspace_state")
         .select("state_value")
         .eq("organisation_id", organisationId)
+        .eq("site_id", siteId)
         .eq("state_key", "invoiceProductMappings")
         .maybeSingle(),
     ]);
