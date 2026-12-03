@@ -150,13 +150,23 @@ function orderHtml(order: PurchaseOrder, organisationName: string, config: Order
 
 export async function POST(request: Request) {
   try {
-    const { organisationId, siteId, user } = await requireOrganisation(request);
+    const { organisationId, siteId, role, user } = await requireOrganisation(request);
+    if (role !== "owner" && role !== "admin") {
+      const { data: siteMembership, error: siteMembershipError } = await serviceSupabase
+        .from("site_memberships").select("role")
+        .eq("site_id", siteId).eq("user_id", user.id).maybeSingle();
+      if (siteMembershipError) throw siteMembershipError;
+      if (!siteMembership || !["manager", "chef"].includes(siteMembership.role)) {
+        return NextResponse.json({ error: "You do not have permission to send purchase orders for this restaurant." }, { status: 403 });
+      }
+    }
     const body = await request.json();
     const order = body.order as PurchaseOrder;
     const settings = (body.settings ?? {}) as Partial<OrganisationSettings>;
     const suppliedEmail = String(body.supplierEmail || "").trim();
     const testMode = body.testMode === true;
-    if (testMode && (!user.email || user.email.toLowerCase() !== 'stucottam@gmail.com')) {
+    const testInbox = (process.env.ORDER_TEST_EMAIL ?? "").trim().toLowerCase();
+    if (testMode && (!testInbox || user.email?.toLowerCase() !== testInbox)) {
       return NextResponse.json({ error: 'Test sending is restricted to the authorised test inbox.' }, { status: 403 });
     }
 
@@ -190,7 +200,7 @@ export async function POST(request: Request) {
     if (supplierError) throw supplierError;
 
     const supplier = suppliers?.find((row) => row.name.toLowerCase() === order.supplier.toLowerCase()) ?? suppliers?.[0];
-    const to = testMode ? 'stucottam@gmail.com' : suppliedEmail || supplier?.email || order.supplierEmail || order.sentTo || "";
+    const to = testMode ? testInbox : suppliedEmail || supplier?.email || order.supplierEmail || order.sentTo || "";
     if (!to) {
       return NextResponse.json({
         error: config.spanish
