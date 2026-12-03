@@ -133,10 +133,10 @@ jobs:
           cat > "$RES/values/kommee_colors.xml" <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <color name="kommee_forest">#214534</color>
-              <color name="kommee_pink">#F7F5ED</color>
-              <color name="kommee_white">#A9C9B4</color>
-              <color name="kommee_lime">#F08C72</color>
+              <color name="kommee_forest">#315C46</color>
+              <color name="kommee_cream">#F7F5ED</color>
+              <color name="kommee_sage">#A9C9B4</color>
+              <color name="kommee_coral">#F08C72</color>
           </resources>
           EOF
 
