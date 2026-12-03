@@ -46,6 +46,7 @@ export async function GET(request: Request) {
         .from("organisation_members")
         .select("user_id,role,created_at")
         .eq("organisation_id", organisationId)
+        .eq("is_staff", true)
         .order("created_at"),
     ]);
     if (membershipResult.error) throw membershipResult.error;
@@ -62,6 +63,7 @@ export async function GET(request: Request) {
         ? serviceSupabase
             .from("site_memberships")
             .select("user_id,site_id,role")
+            .eq("is_staff", true)
             .in("user_id", userIds)
             .in("site_id", siteIds)
         : Promise.resolve({ data: [], error: null } as any),
@@ -128,6 +130,7 @@ export async function POST(request: Request) {
         organisation_id: organisationId,
         user_id: existingUser.id,
         role: organisationRole,
+        is_staff: true,
       }, { onConflict: "organisation_id,user_id" });
       if (memberError) throw memberError;
 
@@ -135,6 +138,7 @@ export async function POST(request: Request) {
         site_id: site.id,
         user_id: existingUser.id,
         role: siteRole,
+        is_staff: true,
       }, { onConflict: "site_id,user_id" });
       if (siteError) throw siteError;
 
