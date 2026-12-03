@@ -11,12 +11,13 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const { organisationId } = await requireOrganisation(request);
+    const { organisationId, siteId } = await requireOrganisation(request);
 
     const { data: invoices, error: invoiceError } = await serviceSupabase
       .from("invoices")
       .select("id,supplier_id,invoice_date")
       .eq("organisation_id", organisationId)
+      .eq("site_id", siteId)
       .eq("status", "approved")
       .order("invoice_date", { ascending: false })
       .limit(1000);
@@ -33,6 +34,7 @@ export async function GET(request: Request) {
         ? serviceSupabase
             .from("suppliers")
             .select("id,name")
+            .eq("organisation_id", organisationId)
             .in("id", supplierIds)
         : Promise.resolve({ data: [], error: null }),
       invoiceIds.length
@@ -46,6 +48,7 @@ export async function GET(request: Request) {
         .from("workspace_state")
         .select("state_value")
         .eq("organisation_id", organisationId)
+        .eq("site_id", siteId)
         .eq("state_key", "invoiceProductMappings")
         .maybeSingle(),
     ]);
