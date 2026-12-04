@@ -76,6 +76,7 @@ export function MarketingShell({
           <nav aria-label="Footer navigation">
             <Link href="/pricing">Pricing</Link><Link href="/connect">Kommee Connect</Link><Link href="/demo">Explore demo</Link><Link href="/join">Join a kitchen</Link><a href="/login">Log in</a>
           </nav>
+          <nav aria-label="Legal"><Link href="/privacy-policy">Privacy policy</Link><Link href="/delete-account">Delete account</Link></nav>
           <small>© 2026 Kommee. Built for hospitality.</small>
         </div>
       </footer>
