@@ -14,6 +14,13 @@ function ensureAdmin(role: string) {
   }
 }
 
+function supportAccessResponse() {
+  return NextResponse.json(
+    { error: "Support-only access cannot be changed through restaurant team management." },
+    { status: 403 }
+  );
+}
+
 async function organisationSites(organisationId: string) {
   const { data, error } = await serviceSupabase
     .from("sites")
@@ -120,6 +127,21 @@ export async function POST(request: Request) {
 
     const existingUser = await findAuthUserByEmail(email);
     if (existingUser) {
+      const [orgAccess, siteAccess] = await Promise.all([
+        serviceSupabase.from("organisation_members").select("role,is_staff")
+          .eq("organisation_id", organisationId).eq("user_id", existingUser.id).maybeSingle(),
+        serviceSupabase.from("site_memberships").select("is_staff")
+          .eq("site_id", site.id).eq("user_id", existingUser.id).maybeSingle(),
+      ]);
+      if (orgAccess.error) throw orgAccess.error;
+      if (siteAccess.error) throw siteAccess.error;
+      if (orgAccess.data?.is_staff === false || siteAccess.data?.is_staff === false) {
+        return supportAccessResponse();
+      }
+      if (orgAccess.data?.role === "owner" && actorRole !== "owner") {
+        return NextResponse.json({ error: "Only an owner can change another owner's access." }, { status: 403 });
+      }
+
       const { error: profileError } = await serviceSupabase.from("profiles").upsert({
         id: existingUser.id,
         full_name: fullName || existingUser.user_metadata?.full_name || null,
@@ -189,12 +211,13 @@ export async function PATCH(request: Request) {
 
     const { data: current, error: currentError } = await serviceSupabase
       .from("organisation_members")
-      .select("role")
+      .select("role,is_staff")
       .eq("organisation_id", organisationId)
       .eq("user_id", userId)
       .maybeSingle();
     if (currentError) throw currentError;
     if (!current) return NextResponse.json({ error: "Team member not found." }, { status: 404 });
+    if (current.is_staff === false) return supportAccessResponse();
     if (current.role === "owner" && actorRole !== "owner") {
       return NextResponse.json({ error: "Only an owner can change another owner's access." }, { status: 403 });
     }
@@ -202,6 +225,12 @@ export async function PATCH(request: Request) {
     const sites = await organisationSites(organisationId);
     const site = sites.find((item) => item.id === siteId) ?? sites[0];
     if (!site) return NextResponse.json({ error: "No site is configured." }, { status: 400 });
+
+    const { data: siteAccess, error: siteAccessError } = await serviceSupabase
+      .from("site_memberships").select("is_staff")
+      .eq("site_id", site.id).eq("user_id", userId).maybeSingle();
+    if (siteAccessError) throw siteAccessError;
+    if (siteAccess?.is_staff === false) return supportAccessResponse();
 
     const { error: memberError } = await serviceSupabase
       .from("organisation_members")
@@ -235,12 +264,13 @@ export async function DELETE(request: Request) {
 
     const { data: member, error: memberLoadError } = await serviceSupabase
       .from("organisation_members")
-      .select("role")
+      .select("role,is_staff")
       .eq("organisation_id", organisationId)
       .eq("user_id", userId)
       .maybeSingle();
     if (memberLoadError) throw memberLoadError;
     if (!member) return NextResponse.json({ removed: true });
+    if (member.is_staff === false) return supportAccessResponse();
     if (member.role === "owner" && actorRole !== "owner") {
       return NextResponse.json({ error: "Only an owner can remove another owner." }, { status: 403 });
     }
@@ -256,6 +286,13 @@ export async function DELETE(request: Request) {
 
     const sites = await organisationSites(organisationId);
     if (sites.length) {
+      const { data: supportSites, error: supportSitesError } = await serviceSupabase
+        .from("site_memberships").select("site_id")
+        .eq("user_id", userId).eq("is_staff", false)
+        .in("site_id", sites.map((site) => site.id)).limit(1);
+      if (supportSitesError) throw supportSitesError;
+      if (supportSites?.length) return supportAccessResponse();
+
       const { error } = await serviceSupabase
         .from("site_memberships")
         .delete()
