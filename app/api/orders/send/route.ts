@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { createHash } from "node:crypto";
 
 import type { OrganisationSettings, PurchaseOrder } from "../../../lib/purchasing";
 import { authErrorResponse, requireOrganisation, serviceSupabase } from "../../../lib/serverAuth";
@@ -221,6 +222,10 @@ export async function POST(request: Request) {
       ? undefined
       : [{ filename: `${order.id}.pdf`, content: buildSimplePurchaseOrderPdf(order, organisationName, config) }];
 
+    // Prevent duplicate live sends when the same order is retried.
+    const idempotencyKey = createHash("sha256")
+      .update(JSON.stringify([organisationId, siteId, order.id]))
+      .digest("hex");
     const { data, error } = await resend.emails.send({
       from,
       to: [to],
@@ -231,14 +236,15 @@ export async function POST(request: Request) {
         : `Purchase Order ${order.id} - ${organisationName}`,
       html: testMode ? `<div style="padding:16px;background:#fff3cd;color:#713f12;font-weight:bold">TEST ORDER - DO NOT FULFIL. No goods should be dispatched.</div>` + orderHtml(order, organisationName, config) : orderHtml(order, organisationName, config),
       attachments,
-    });
+    }, testMode ? undefined : { idempotencyKey: `purchase-order/${idempotencyKey}` });
 
     if (error) throw new Error(error.message || "Resend could not send the purchase order.");
+    if (!data?.id) throw new Error("Email acceptance could not be confirmed. Check delivery before retrying.");
 
     return NextResponse.json({
       sent: true,
       testMode,
-      messageId: data?.id ?? null,
+      messageId: data.id,
       sentTo: to,
       copiedTo: cc,
       siteId,
