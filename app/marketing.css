@@ -206,3 +206,41 @@
 .km-connect-roadmap p{font-size:14px;line-height:1.65;color:#5f7065;margin-top:15px}.km-connect-badge-light{background:#e6e0d5;color:#56645b;margin-bottom:15px}
 @media(max-width:900px){.km-connect-hero-grid,.km-connect-principle-grid{grid-template-columns:1fr}.km-connect-hero-grid{padding-top:48px}.km-connect-preview{margin-top:10px}.km-connect-principle-grid{gap:28px}.km-connect-feature-grid{grid-template-columns:repeat(2,1fr)}.km-connect-roadmap-inner{align-items:flex-start;flex-direction:column}}
 @media(max-width:760px){.km-connect-hero-grid{min-height:0;padding-bottom:48px}.km-connect-copy h1{font-size:52px}.km-connect-lead{font-size:17px}.km-connect-phone{max-width:350px;transform:none}.km-connect-products{grid-template-columns:1fr}.km-connect-plus{height:28px}.km-connect-feature-grid{grid-template-columns:1fr}.km-connect-features{padding:55px 0 62px}.km-connect-principle{padding:52px 0}}
+
+
+/* Public legal pages share the website identity, without marketing or payment navigation. */
+.km-legal-site .km-legal-header-nav{display:flex;align-items:center;justify-content:flex-end;gap:24px;flex-wrap:wrap}
+.km-legal-site .km-legal-header-nav a{color:#fff;font-size:14px;font-weight:600;line-height:1.4}
+.km-legal-site .km-legal-header-nav a:hover{text-decoration:underline;text-underline-offset:4px}
+.km-legal-site .km-legal-main{min-height:calc(100vh - 180px);padding:clamp(34px,5vw,70px) 0 clamp(44px,6vw,84px);background:radial-gradient(ellipse at 100% 0%,#f7e7de 0%,transparent 42%),var(--km-cream)}
+.km-legal-site .km-legal-wrap{max-width:900px;min-width:0}
+.km-legal-site .km-legal-intro{max-width:760px;margin:0 0 28px;padding:0 2px}
+.km-legal-site .km-legal-intro .km-eyebrow{margin:0 0 14px;color:#9a422d;font-size:11px;letter-spacing:1.6px}
+.km-legal-site .km-legal-intro h1{color:var(--km-deep);font-size:clamp(30px,4.2vw,48px);font-weight:800;letter-spacing:-1.3px;line-height:1.13;margin:0 0 16px}
+.km-legal-site .km-legal-lead{font-size:17px;line-height:1.65;color:#526459;margin:0;max-width:68ch}
+.km-legal-site .km-legal-document{background:#fffdf9;border:1px solid var(--km-line);border-radius:18px;padding:clamp(22px,4vw,44px);box-shadow:0 12px 32px #17382c0b;color:#33493d;font-size:16px;line-height:1.7;overflow-wrap:anywhere}
+.km-legal-site .km-legal-document h2{color:var(--km-deep);font-size:clamp(19px,2.2vw,23px);line-height:1.3;letter-spacing:-.35px;margin:30px 0 12px;padding-top:24px;border-top:1px solid var(--km-line)}
+.km-legal-site .km-legal-document h2:first-child{margin-top:0;padding-top:0;border-top:0}
+.km-legal-site .km-legal-document p{color:inherit;font-size:inherit;line-height:inherit;margin:0 0 14px}
+.km-legal-site .km-legal-document p:last-child{margin-bottom:0}
+.km-legal-site .km-legal-document ul,.km-legal-site .km-legal-document ol{list-style-position:outside;margin:0 0 18px;padding-left:1.45em}
+.km-legal-site .km-legal-document ul{list-style-type:disc}
+.km-legal-site .km-legal-document ol{list-style-type:decimal}
+.km-legal-site .km-legal-document li{display:list-item;padding:0 0 0 .2em;margin-bottom:10px;font-size:inherit;line-height:inherit}
+.km-legal-site .km-legal-document li::marker{color:#366d52;font-weight:700}
+.km-legal-site .km-legal-document a:not(.km-btn){color:#24583f;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.km-legal-site .km-legal-cta{margin:8px 0;white-space:normal;max-width:100%;font-size:15px;line-height:1.4}
+.km-legal-site a:focus-visible{outline:3px solid #e29581;outline-offset:4px;border-radius:3px}
+.km-legal-site .km-footer-inner{flex-wrap:wrap}
+.km-legal-site .km-footer-inner nav{flex-wrap:wrap}
+@media(max-width:760px){
+  .km-legal-site .km-header-inner{height:auto;min-height:68px;flex-wrap:wrap;gap:8px 16px;padding:14px 0}
+  .km-legal-site .km-legal-header-nav{gap:12px}
+  .km-legal-site .km-legal-header-nav a{font-size:13px}
+  .km-legal-site .km-legal-intro{margin-bottom:22px}
+  .km-legal-site .km-legal-lead,.km-legal-site .km-legal-document{font-size:15px;line-height:1.65}
+  .km-legal-site .km-legal-document{padding:21px 18px;border-radius:14px}
+  .km-legal-site .km-legal-document h2{margin-top:24px;padding-top:20px}
+  .km-legal-site .km-legal-document h2:first-child{margin-top:0;padding-top:0}
+  .km-legal-site .km-legal-cta{display:flex;width:100%;min-height:48px}
+}
