@@ -193,6 +193,14 @@ export default function AccountPage() {
           </div>
         </form>
       </section>
+      <section className="panel account-security-card">
+        <h2>Privacy and account deletion</h2>
+        <p>Read how Kommee handles your information or request permanent deletion of your account.</p>
+        <nav aria-label="Privacy and account deletion" style={{display:"flex",gap:16,flexWrap:"wrap"}}>
+          <a href="/privacy-policy">Privacy policy</a>
+          <a href="/delete-account">Request account deletion</a>
+        </nav>
+      </section>
     </div>
   );
 }

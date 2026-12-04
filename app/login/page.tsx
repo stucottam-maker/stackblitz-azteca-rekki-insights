@@ -237,6 +237,7 @@ export default function LoginPage() {
         </div>
 
         <p className="login-simple-footer">Orders · invoices · stock · recipe costs</p>
+        <nav aria-label="Privacy and account help" style={{display:"flex",gap:16,justifyContent:"center",flexWrap:"wrap"}}><a href="/privacy-policy">Privacy policy</a><a href="/delete-account">Delete account</a></nav>
       </section>
     </main>
   );
