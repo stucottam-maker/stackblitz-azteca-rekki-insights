@@ -21,6 +21,45 @@ const supportedTypes = new Set([
   "image/webp",
 ]);
 
+// Bound processing of untrusted attachments, including streams without Content-Length.
+const maxAttachmentBytes = 15 * 1024 * 1024;
+const maxAttachmentsPerEmail = 10;
+
+async function readBoundedAttachment(response: Response): Promise<Buffer> {
+  const advertised = Number(response.headers.get("content-length"));
+  if (Number.isFinite(advertised) && advertised > maxAttachmentBytes) {
+    throw new Error("Invoice attachment exceeds 15 MB");
+  }
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Invoice attachment has no body");
+  const chunks: Buffer[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxAttachmentBytes) throw new Error("Invoice attachment exceeds 15 MB");
+      chunks.push(Buffer.from(value));
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+  if (!total) throw new Error("Invoice attachment is empty");
+  return Buffer.concat(chunks, total);
+}
+
+function matchesAttachmentType(bytes: Buffer, type: string): boolean {
+  if (type === "application/pdf") return bytes.subarray(0, 5).toString("ascii") === "%PDF-";
+  if (type === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (type === "image/png") return bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  if (type === "image/webp") return bytes.subarray(0,4).toString("ascii") === "RIFF" && bytes.subarray(8,12).toString("ascii") === "WEBP";
+  return false;
+}
+
 function normaliseName(value: string) {
   return value.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 }
@@ -318,6 +357,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ accepted: true, ignored: "No invoice attachment" });
   }
 
+  if (attachments.length > maxAttachmentsPerEmail) {
+    await serviceSupabase.from("inbound_invoice_emails").update({
+      status: "needs_review",
+      error_message: "Too many invoice attachments; resend in smaller batches (maximum 10)",
+      processed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("id", emailRow.id);
+    return NextResponse.json({ accepted: true, ignored: "Attachment count exceeds limit" });
+  }
+
   let saved = 0;
   let duplicates = 0;
   let failed = 0;
@@ -329,9 +378,11 @@ export async function POST(request: Request) {
     try {
       const result = await resend.emails.receiving.attachments.get({ emailId: data.email_id, id: attachment.id });
       if (result.error || !result.data?.download_url) throw new Error(result.error?.message || "Could not download attachment");
-      const download = await fetch(result.data.download_url);
+      if (Number(result.data.size) > maxAttachmentBytes) throw new Error("Invoice attachment exceeds 15 MB");
+      const download = await fetch(result.data.download_url, { signal: AbortSignal.timeout(30_000) });
       if (!download.ok) throw new Error(`Attachment download failed (${download.status})`);
-      const bytes = Buffer.from(await download.arrayBuffer());
+      const bytes = await readBoundedAttachment(download);
+      if (!matchesAttachmentType(bytes, attachment.content_type)) throw new Error("Invoice attachment content does not match its declared file type");
       const fileName = safeFileName(attachment.filename || `invoice-${attachment.id}`);
       storagePath = `${route.organisation_id}/email/${data.email_id}/${attachment.id}-${fileName}`;
 
