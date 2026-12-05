@@ -1,8 +1,14 @@
 import OpenAI from "openai";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+let openai: OpenAI | null = null;
+
+function getOpenAIClient() {
+  if (!openai) {
+    openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+
+  return openai;
+}
 
 export type InvoiceInputFile = {
   fileUrl: string;
@@ -201,7 +207,7 @@ async function runExtraction(
   files: InvoiceInputFile[],
   options: { model: string; detail: "auto" | "high"; effort: "none" | "low" }
 ) {
-  const response = await openai.responses.create({
+  const response = await getOpenAIClient().responses.create({
     model: options.model,
     reasoning: { effort: options.effort },
     input: [{ role: "user", content: buildContent(files, options.detail) }],

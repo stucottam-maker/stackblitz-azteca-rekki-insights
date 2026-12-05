@@ -198,6 +198,20 @@ export async function PATCH(request: Request) {
     if (current.role === "owner" && actorRole !== "owner") {
       return NextResponse.json({ error: "Only an owner can change another owner's access." }, { status: 403 });
     }
+    if (current.role === "owner" && organisationRole !== "owner") {
+      const { count, error } = await serviceSupabase
+        .from("organisation_members")
+        .select("id", { count: "exact", head: true })
+        .eq("organisation_id", organisationId)
+        .eq("role", "owner");
+      if (error) throw error;
+      if ((count ?? 0) <= 1) {
+        return NextResponse.json(
+          { error: "The restaurant must keep at least one owner." },
+          { status: 400 }
+        );
+      }
+    }
 
     const sites = await organisationSites(organisationId);
     const site = sites.find((item) => item.id === siteId) ?? sites[0];
