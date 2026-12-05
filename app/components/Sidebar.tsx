@@ -119,9 +119,9 @@ export default function Sidebar({ active }: SidebarProps) {
   return (
     <aside className="sidebar chef-sidebar">
       <div className="brand">
-        <Link href="/welcome" className="brand-mark ki-brand-image" aria-label="Kommee welcome page"><KitchenLogo size={44} /></Link>
+        <Link href="/?app=1" className="brand-mark ki-brand-image" aria-label="Kommee dashboard"><KitchenLogo size={44} /></Link>
         <div className="sidebar-brand-copy">
-          <Link href="/welcome" className="brand-name" aria-label="Kommee welcome page">kommee<span className="kommee-dot">.</span></Link>
+          <Link href="/?app=1" className="brand-name" aria-label="Kommee dashboard">kommee<span className="kommee-dot">.</span></Link>
           <div className="brand-subtitle">Your kitchen’s right hand.</div>
           <div className="mobile-workspace-control">
             {loading ? (
