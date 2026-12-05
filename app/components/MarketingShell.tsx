@@ -27,18 +27,33 @@ export function MarketingIcon({ name, size = 24 }: { name: string; size?: number
 export function MarketingShell({
   children,
   active,
+  legalOnly = false,
 }: {
   children: ReactNode;
   active?: "pricing" | "features" | "about" | "connect";
+  legalOnly?: boolean;
 }) {
   return (
-    <div className="km-site">
+    <div className={`km-site${legalOnly ? " km-legal-site" : ""}`}>
       <header className="km-header">
         <div className="km-container km-header-inner">
+          {legalOnly ? (
+            <div className="km-logo" aria-label="Kommee">
+              <Image src="/kommee-icon.svg" alt="" width={38} height={38} unoptimized />
+              <span>kommee<span className="km-dot">.</span></span>
+            </div>
+          ) : (
           <Link className="km-logo" href="/welcome" aria-label="Kommee home">
             <Image src="/kommee-icon.svg" alt="" width={38} height={38} unoptimized />
             <span>kommee<span className="km-dot">.</span></span>
           </Link>
+          )}
+          {legalOnly ? (
+            <nav className="km-legal-header-nav" aria-label="Legal navigation">
+              <Link href="/privacy-policy">Privacy</Link>
+              <Link href="/delete-account">Account deletion</Link>
+            </nav>
+          ) : (<>
           <nav className="km-nav" aria-label="Main navigation">
             <Link className={active === "features" ? "km-current" : ""} href="/#features">Features</Link>
             <Link className={active === "pricing" ? "km-current" : ""} href="/pricing">Pricing</Link>
@@ -67,15 +82,16 @@ export function MarketingShell({
               <a href="/login">Log in</a>
             </nav>
           </details>
+          </>)}
         </div>
       </header>
       {children}
       <footer className="km-footer">
         <div className="km-container km-footer-inner">
           <div><strong>kommee<span className="km-dot">.</span></strong><span>Your kitchen’s right hand.</span></div>
-          <nav aria-label="Footer navigation">
+          {!legalOnly && <nav aria-label="Footer navigation">
             <Link href="/pricing">Pricing</Link><Link href="/connect">Kommee Connect</Link><Link href="/demo">Explore demo</Link><Link href="/join">Join a kitchen</Link><a href="/login">Log in</a>
-          </nav>
+          </nav>}
           <nav aria-label="Legal"><Link href="/privacy-policy">Privacy policy</Link><Link href="/delete-account">Delete account</Link></nav>
           <small>© 2026 Kommee. Built for hospitality.</small>
         </div>
