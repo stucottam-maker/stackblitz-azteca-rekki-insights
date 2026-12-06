@@ -151,7 +151,24 @@ function orderHtml(order: PurchaseOrder, organisationName: string, config: Order
 
 export async function POST(request: Request) {
   try {
-    const { organisationId, siteId, user } = await requireOrganisation(request);
+    const { organisationId, siteId, user, role } = await requireOrganisation(request);
+    // Purchasing is a privileged action; an ordinary member/viewer must never
+    // be able to dispatch an order simply by calling this endpoint.
+    const organisationAdmin = role === "owner" || role === "admin";
+    let siteRole: string | undefined;
+    if (!organisationAdmin) {
+      const { data: assignment, error: assignmentError } = await serviceSupabase
+        .from("site_memberships")
+        .select("role")
+        .eq("site_id", siteId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (assignmentError) throw assignmentError;
+      siteRole = assignment?.role;
+      if (siteRole !== "manager" && siteRole !== "chef") {
+        return NextResponse.json({ error: "Your role does not permit sending purchase orders." }, { status: 403 });
+      }
+    }
     const body = await request.json();
     const order = body.order as PurchaseOrder;
     const settings = (body.settings ?? {}) as Partial<OrganisationSettings>;
@@ -166,7 +183,7 @@ export async function POST(request: Request) {
       .select("name")
       .eq("id", organisationId)
       .maybeSingle();
-    const organisationName = String(settings.name || organisation?.name || "Kommee");
+    const organisationName = String(organisation?.name || "Kommee");
     const config = orderLocale(organisationName);
 
     if (!order?.id || !order?.supplier || !Array.isArray(order.lines) || !order.lines.length) {
@@ -190,7 +207,11 @@ export async function POST(request: Request) {
       .limit(5);
     if (supplierError) throw supplierError;
 
-    const supplier = suppliers?.find((row) => row.name.toLowerCase() === order.supplier.toLowerCase()) ?? suppliers?.[0];
+    const supplier = suppliers?.find((row) => row.name.toLowerCase() === order.supplier.toLowerCase());
+    if (!testMode && !organisationAdmin && siteRole !== "manager" &&
+        (!supplier?.email || [suppliedEmail, order.supplierEmail, order.sentTo].some(value => value && value.trim().toLowerCase() !== supplier.email.trim().toLowerCase()))) {
+      return NextResponse.json({ error: "Ask a manager to confirm the supplier email address before sending." }, { status: 403 });
+    }
     const to = testMode ? 'stucottam@gmail.com' : suppliedEmail || supplier?.email || order.supplierEmail || order.sentTo || "";
     if (!to) {
       return NextResponse.json({
@@ -201,7 +222,7 @@ export async function POST(request: Request) {
       }, { status: 400 });
     }
 
-    if (!testMode && supplier?.id && suppliedEmail && suppliedEmail !== supplier.email) {
+    if (!testMode && (organisationAdmin || siteRole === "manager") && supplier?.id && suppliedEmail && suppliedEmail !== supplier.email) {
       const { error } = await serviceSupabase
         .from("suppliers")
         .update({ email: suppliedEmail, order_method: "Email", updated_at: new Date().toISOString() })
@@ -210,7 +231,7 @@ export async function POST(request: Request) {
       if (error) throw error;
     }
 
-    const cc = testMode ? [] : settings.sendInternalCopy === false
+    const cc = testMode || (!organisationAdmin && siteRole !== "manager") ? [] : settings.sendInternalCopy === false
       ? []
       : Array.isArray(settings.internalOrderEmails)
         ? settings.internalOrderEmails.map((value) => String(value).trim()).filter(Boolean)
