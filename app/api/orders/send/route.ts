@@ -208,8 +208,9 @@ export async function POST(request: Request) {
     if (supplierError) throw supplierError;
 
     const supplier = suppliers?.find((row) => row.name.toLowerCase() === order.supplier.toLowerCase());
+    const registeredEmail = String(supplier?.email || "").trim().toLowerCase();
     if (!testMode && !organisationAdmin && siteRole !== "manager" &&
-        (!supplier?.email || [suppliedEmail, order.supplierEmail, order.sentTo].some(value => value && value.trim().toLowerCase() !== supplier.email.trim().toLowerCase()))) {
+        (!registeredEmail || [suppliedEmail, order.supplierEmail, order.sentTo].some(value => value && String(value).trim().toLowerCase() !== registeredEmail))) {
       return NextResponse.json({ error: "Ask a manager to confirm the supplier email address before sending." }, { status: 403 });
     }
     const to = testMode ? 'stucottam@gmail.com' : suppliedEmail || supplier?.email || order.supplierEmail || order.sentTo || "";
