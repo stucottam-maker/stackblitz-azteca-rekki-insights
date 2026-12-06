@@ -66,29 +66,21 @@ function requestedWorkspace(request: Request) {
   }
 }
 
-async function canUseSite(userId: string, organisationId: string, siteId: string, role: string) {
-  if (role === "owner" || role === "admin") return true;
-
+async function allowedSiteIds(userId: string, organisationId: string, role: string): Promise<string[] | null> {
+  // Owners and admins retain organisation-wide access; other roles require
+  // an explicit assignment. Absence of assignments must never grant access.
+  if (role === "owner" || role === "admin") return null;
   const { data, error } = await serviceSupabase
     .from("site_memberships")
     .select("site_id,site:sites(id,organisation_id)")
     .eq("user_id", userId);
-
   if (error) throw error;
-
   const rows = (data ?? []) as unknown as Array<{
     site_id: string;
     site: Relation<{ id: string; organisation_id: string }>;
   }>;
-
-  const assignedInOrganisation = rows.filter(
-    (row) => first(row.site)?.organisation_id === organisationId
-  );
-
-  return (
-    assignedInOrganisation.length === 0 ||
-    assignedInOrganisation.some((row) => row.site_id === siteId)
-  );
+  return rows.filter(row => first(row.site)?.organisation_id === organisationId)
+    .map(row => row.site_id);
 }
 
 export async function requireOrganisation(request: Request) {
@@ -139,12 +131,18 @@ export async function requireOrganisation(request: Request) {
     );
   }
 
+  const permittedSites = await allowedSiteIds(authData.user.id, membership.organisation_id as string, membership.role as string);
+  if (permittedSites !== null && (!permittedSites.length || (requested?.siteId && !permittedSites.includes(requested.siteId)))) {
+    throw Object.assign(new Error("You do not have access to the selected site"), { status: 403 });
+  }
+
   let siteQuery = serviceSupabase
     .from("sites")
     .select("id,organisation_id,name,location")
     .eq("organisation_id", membership.organisation_id)
     .order("created_at", { ascending: true });
 
+  if (permittedSites !== null) siteQuery = siteQuery.in("id", permittedSites);
   if (requested?.siteId) {
     siteQuery = siteQuery.eq("id", requested.siteId);
   }
@@ -163,19 +161,6 @@ export async function requireOrganisation(request: Request) {
       ),
       { status: 403 }
     );
-  }
-
-  const allowed = await canUseSite(
-    authData.user.id,
-    membership.organisation_id as string,
-    site.id as string,
-    membership.role as string
-  );
-
-  if (!allowed) {
-    throw Object.assign(new Error("You do not have access to the selected site"), {
-      status: 403,
-    });
   }
 
   return {
