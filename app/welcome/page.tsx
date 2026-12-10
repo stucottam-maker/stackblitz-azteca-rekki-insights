@@ -91,6 +91,7 @@ export default function WelcomePage() {
                   { name: "Tevalis", domain: "tevalis.com" },
                   { name: "Toast", domain: "pos.toasttab.com" },
                   { name: "Clover", domain: "clover.com" },
+                  { name: "Blinq", domain: "blinqme.com" },
                 ].map((provider) => (
                   <span key={provider.name} className="km-pos-provider">
                     {/* Provider brand icon, not an indication of an active partnership. */}
