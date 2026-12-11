@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 
 import PwaInstallButton from "../components/PwaInstallButton";
+import { LanguageSettings, useAppLanguage } from "../components/AppLanguage";
 import { useWorkspace } from "../components/WorkspaceProvider";
 import {
   ORGANISATION_SETTINGS_KEY,
@@ -56,6 +57,7 @@ async function authHeaders(json = false) {
 
 export default function SettingsPage() {
   const { activeWorkspace } = useWorkspace();
+  const { language, t } = useAppLanguage();
   const [settings, setSettings] = useState<OrganisationSettings>(defaultOrganisationSettings);
   const [saved, setSaved] = useState(false);
 
@@ -246,17 +248,19 @@ export default function SettingsPage() {
 
   return (
     <div className="page settings-page">
-      <header className="topbar">
+      <header className="topbar" data-kommee-language-ui="" lang={language}>
         <div>
-          <p className="eyebrow">Workspace</p>
-          <h1>Settings</h1>
+          <p className="eyebrow">{t("Workspace")}</p>
+          <h1>{t("Settings")}</h1>
           <p className="page-description">
             {activeWorkspace
               ? `${activeWorkspace.organisationName} · ${activeWorkspace.siteName}`
-              : "Manage this restaurant workspace."}
+              : t("Manage this restaurant workspace.")}
           </p>
         </div>
       </header>
+
+      <LanguageSettings />
 
       <section className="panel pwa-settings-card">
         <div>
