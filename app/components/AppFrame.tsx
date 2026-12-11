@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { AppLanguageProvider } from "./AppLanguage";
 import AndroidWidgetSync from "./AndroidWidgetSync";
 import AuthGate from "./AuthGate";
 import BenditosSpanishPolish from "./BenditosSpanishPolish";
@@ -44,6 +45,7 @@ export default function AppFrame({ children }: { children: React.ReactNode }) {
   return (
     <AuthGate>
       <WorkspaceProvider>
+        <AppLanguageProvider>
         <WorkspaceTenantLocaleBridge />
         <BenditosSpanishPolish />
         <InvoicePriceSync />
@@ -52,6 +54,7 @@ export default function AppFrame({ children }: { children: React.ReactNode }) {
           <Sidebar />
           <main className="main-content main-content-root">{children}</main>
         </div>
+        </AppLanguageProvider>
       </WorkspaceProvider>
     </AuthGate>
   );
