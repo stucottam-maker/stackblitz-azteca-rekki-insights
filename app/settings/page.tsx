@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 
-import PwaInstallButton from "../components/PwaInstallButton";
+import PwaInstallButton, { useInstallCardVisible } from "../components/PwaInstallButton";
 import { LanguageSettings, useAppLanguage } from "../components/AppLanguage";
 import { useWorkspace } from "../components/WorkspaceProvider";
 import {
@@ -58,6 +58,8 @@ async function authHeaders(json = false) {
 export default function SettingsPage() {
   const { activeWorkspace } = useWorkspace();
   const { language, t } = useAppLanguage();
+  const showInstallCard = useInstallCardVisible();
+  const [demoAllowed, setDemoAllowed] = useState(false);
   const [settings, setSettings] = useState<OrganisationSettings>(defaultOrganisationSettings);
   const [saved, setSaved] = useState(false);
 
@@ -139,6 +141,25 @@ export default function SettingsPage() {
   useEffect(() => {
     void loadTeam();
   }, [activeWorkspace?.organisationId, activeWorkspace?.siteId]);
+
+  useEffect(() => {
+    let active = true;
+    setDemoAllowed(false);
+    if (canManageOwners && teamAllowed && !teamLoading) {
+      void (async () => {
+        try {
+          const response = await fetch("/api/admin/demo-login", {
+            headers: await authHeaders(),
+            cache: "no-store",
+          });
+          if (active) setDemoAllowed(response.ok);
+        } catch {
+          // Fail closed: this is a platform-owner-only tool.
+        }
+      })();
+    }
+    return () => { active = false; };
+  }, [canManageOwners, teamAllowed, teamLoading, activeWorkspace?.organisationId, activeWorkspace?.siteId]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -247,7 +268,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="page settings-page">
+    <div className="page settings-page" data-kommee-language-ui="" lang={language}>
       <header className="topbar" data-kommee-language-ui="" lang={language}>
         <div>
           <p className="eyebrow">{t("Workspace")}</p>
@@ -262,27 +283,27 @@ export default function SettingsPage() {
 
       <LanguageSettings />
 
-      <section className="panel pwa-settings-card">
+      {showInstallCard && <section className="panel pwa-settings-card">
         <div>
-          <p className="panel-kicker">Mobile app</p>
-          <h2>Install Kommee</h2>
+          <p className="panel-kicker">{t("Mobile app")}</p>
+          <h2>{t("Install Kommee")}</h2>
           <p className="page-description">
-            Add Kommee to the home screen so it opens like a kitchen app.
+            {t("Add Kommee to the home screen so it opens like a kitchen app.")}
           </p>
         </div>
         <PwaInstallButton className="primary-button pwa-settings-install" />
-      </section>
+      </section>}
 
-      {canManageOwners && (
+      {demoAllowed && canManageOwners && teamAllowed && !teamLoading && (
         <section className="panel" style={{ marginBottom: 16 }}>
           <div className="panel-header">
             <div>
-              <p className="panel-kicker">Developer tools</p>
-              <h2>Demonstration login</h2>
-              <p className="muted-text">Set up a separate, sample-only Kommee account for Google Play reviewers.</p>
+              <p className="panel-kicker">{t("Developer tools")}</p>
+              <h2>{t("Demonstration login")}</h2>
+              <p className="muted-text">{t("Set up a separate, sample-only Kommee account for Google Play reviewers.")}</p>
             </div>
             <Link href="/settings/demo-login" className="secondary-inline-button">
-              Set up demo
+              {t("Set up demo")}
             </Link>
           </div>
         </section>
@@ -291,16 +312,16 @@ export default function SettingsPage() {
       <form className="panel organisation-settings" onSubmit={submit}>
         <div className="panel-header">
           <div>
-            <p className="panel-kicker">Purchasing</p>
-            <h2>Order delivery</h2>
+            <p className="panel-kicker">{t("Purchasing")}</p>
+            <h2>{t("Order delivery")}</h2>
           </div>
-          <button className="primary-button" type="submit">Save settings</button>
+          <button className="primary-button" type="submit">{t("Save settings")}</button>
         </div>
 
-        {saved && <div className="settings-saved">Settings saved.</div>}
+        {saved && <div className="settings-saved">{t("Settings saved.")}</div>}
 
         <label className="settings-field">
-          <span>Organisation name</span>
+          <span>{t("Organisation name")}</span>
           <input
             value={settings.name}
             onChange={(event) =>
@@ -311,14 +332,14 @@ export default function SettingsPage() {
 
         <div className="settings-section">
           <div>
-            <strong>Internal order emails</strong>
-            <p>Copies are sent to these contacts when an order is placed.</p>
+            <strong>{t("Internal order emails")}</strong>
+            <p>{t("Copies are sent to these contacts when an order is placed.")}</p>
           </div>
           {settings.internalOrderEmails.map((email, index) => (
             <div className="settings-email-row" key={index}>
               <input
                 type="email"
-                aria-label={`Internal order email ${index + 1}`}
+                aria-label={`${t("Internal order email")} ${index + 1}`}
                 value={email}
                 onChange={(event) => updateEmail(index, event.target.value)}
               />
@@ -334,7 +355,7 @@ export default function SettingsPage() {
                   }))
                 }
               >
-                Remove
+                {t("Remove")}
               </button>
             </div>
           ))}
@@ -348,7 +369,7 @@ export default function SettingsPage() {
               }))
             }
           >
-            Add contact email
+            {t("Add contact email")}
           </button>
         </div>
 
@@ -367,7 +388,7 @@ export default function SettingsPage() {
                   setSettings((current) => ({ ...current, [key]: event.target.checked }))
                 }
               />
-              <span>{label}</span>
+              <span>{t(label)}</span>
             </label>
           ))}
         </div>
@@ -376,52 +397,52 @@ export default function SettingsPage() {
       <section className="panel team-management-card">
         <div className="panel-header">
           <div>
-            <p className="panel-kicker">People & access</p>
-            <h2>Team</h2>
+            <p className="panel-kicker">{t("People & access")}</p>
+            <h2>{t("Team")}</h2>
             <p className="page-description">
-              Invite staff, choose their role and control site access without sharing logins.
+              {t("Invite staff, choose their role and control site access without sharing logins.")}
             </p>
           </div>
           {teamAllowed && !teamLoading && (
             <button type="button" className="secondary-inline-button" onClick={() => void loadTeam()}>
-              Refresh
+              {t("Refresh")}
             </button>
           )}
         </div>
 
         {teamLoading ? (
-          <div className="team-loading">Loading team…</div>
+          <div className="team-loading">{t("Loading team…")}</div>
         ) : !teamAllowed ? (
           <div className="team-permission-note">
-            Team management is available to restaurant owners and admins.
+            {t("Team management is available to restaurant owners and admins.")}
           </div>
         ) : (
           <>
-            {teamError && <div className="team-error">{teamError}</div>}
-            {teamMessage && <div className="settings-saved">{teamMessage}</div>}
+            {teamError && <div className="team-error">{t(teamError)}</div>}
+            {teamMessage && <div className="settings-saved">{t(teamMessage)}</div>}
 
             <div className="team-list">
               {teamMembers.map((member) => (
                 <article className="team-row" key={member.userId}>
                   <div>
-                    <strong>{member.fullName || member.email || "Team member"}</strong>
+                    <strong>{member.fullName || member.email || t("Team member")}</strong>
                     <span>{member.email || member.userId}</span>
                   </div>
 
                   <select
-                    aria-label={`Organisation role for ${member.fullName || member.email}`}
+                    aria-label={`${t("Organisation role")}: ${member.fullName || member.email}`}
                     value={member.role}
                     onChange={(event) =>
                       patchMember(member.userId, { role: event.target.value as TeamMember["role"] })
                     }
                   >
-                    {canManageOwners && <option value="owner">Owner</option>}
-                    <option value="admin">Admin</option>
-                    <option value="member">Member</option>
+                    {canManageOwners && <option value="owner">{t("Owner")}</option>}
+                    <option value="admin">{t("Admin")}</option>
+                    <option value="member">{t("Member")}</option>
                   </select>
 
                   <select
-                    aria-label={`Site for ${member.fullName || member.email}`}
+                    aria-label={`${t("Site")}: ${member.fullName || member.email}`}
                     value={member.siteId}
                     onChange={(event) => patchMember(member.userId, { siteId: event.target.value })}
                   >
@@ -431,16 +452,16 @@ export default function SettingsPage() {
                   </select>
 
                   <select
-                    aria-label={`Site role for ${member.fullName || member.email}`}
+                    aria-label={`${t("Site role")}: ${member.fullName || member.email}`}
                     value={member.siteRole}
                     onChange={(event) =>
                       patchMember(member.userId, { siteRole: event.target.value as TeamMember["siteRole"] })
                     }
                   >
-                    <option value="manager">Manager</option>
-                    <option value="chef">Chef</option>
-                    <option value="member">Member</option>
-                    <option value="viewer">Viewer</option>
+                    <option value="manager">{t("Manager")}</option>
+                    <option value="chef">{t("Chef")}</option>
+                    <option value="member">{t("Member")}</option>
+                    <option value="viewer">{t("Viewer")}</option>
                   </select>
 
                   <div className="team-row-actions">
@@ -450,7 +471,7 @@ export default function SettingsPage() {
                       disabled={teamBusy === member.userId}
                       onClick={() => void saveMember(member)}
                     >
-                      Save
+                      {t("Save")}
                     </button>
                     <button
                       type="button"
@@ -458,7 +479,7 @@ export default function SettingsPage() {
                       disabled={teamBusy === member.userId}
                       onClick={() => void removeMember(member)}
                     >
-                      Remove
+                      {t("Remove")}
                     </button>
                   </div>
                 </article>
@@ -467,15 +488,15 @@ export default function SettingsPage() {
 
             <form className="team-form-grid" onSubmit={inviteMember}>
               <label>
-                <span>Name</span>
+                <span>{t("Name")}</span>
                 <input
                   value={invite.fullName}
-                  placeholder="Chef name"
+                  placeholder={t("Chef name")}
                   onChange={(event) => setInvite((current) => ({ ...current, fullName: event.target.value }))}
                 />
               </label>
               <label>
-                <span>Email</span>
+                <span>{t("Email")}</span>
                 <input
                   type="email"
                   required
@@ -485,20 +506,20 @@ export default function SettingsPage() {
                 />
               </label>
               <label>
-                <span>Organisation role</span>
+                <span>{t("Organisation role")}</span>
                 <select
                   value={invite.organisationRole}
                   onChange={(event) =>
                     setInvite((current) => ({ ...current, organisationRole: event.target.value as TeamMember["role"] }))
                   }
                 >
-                  {canManageOwners && <option value="owner">Owner</option>}
-                  <option value="admin">Admin</option>
-                  <option value="member">Member</option>
+                  {canManageOwners && <option value="owner">{t("Owner")}</option>}
+                  <option value="admin">{t("Admin")}</option>
+                  <option value="member">{t("Member")}</option>
                 </select>
               </label>
               <label>
-                <span>Site</span>
+                <span>{t("Site")}</span>
                 <select
                   value={invite.siteId}
                   onChange={(event) => setInvite((current) => ({ ...current, siteId: event.target.value }))}
@@ -509,21 +530,21 @@ export default function SettingsPage() {
                 </select>
               </label>
               <label>
-                <span>Kitchen role</span>
+                <span>{t("Kitchen role")}</span>
                 <select
                   value={invite.siteRole}
                   onChange={(event) =>
                     setInvite((current) => ({ ...current, siteRole: event.target.value as TeamMember["siteRole"] }))
                   }
                 >
-                  <option value="manager">Manager</option>
-                  <option value="chef">Chef</option>
-                  <option value="member">Member</option>
-                  <option value="viewer">Viewer</option>
+                  <option value="manager">{t("Manager")}</option>
+                  <option value="chef">{t("Chef")}</option>
+                  <option value="member">{t("Member")}</option>
+                  <option value="viewer">{t("Viewer")}</option>
                 </select>
               </label>
               <button type="submit" className="primary-button" disabled={teamBusy === "invite"}>
-                {teamBusy === "invite" ? "Sending…" : "Invite"}
+                {t(teamBusy === "invite" ? "Sending…" : "Invite")}
               </button>
             </form>
           </>
