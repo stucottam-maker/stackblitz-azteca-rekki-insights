@@ -299,6 +299,7 @@ function translate(value: string) {
 function translateNode(root: Node) {
   if (root.nodeType === Node.TEXT_NODE) {
     const parent = root.parentElement;
+    if (parent?.closest("[data-kommee-language-ui]")) return;
     if (!parent || ["SCRIPT", "STYLE", "CODE", "PRE"].includes(parent.tagName)) return;
     const current = root.nodeValue ?? "";
     const next = translate(current);
@@ -306,6 +307,7 @@ function translateNode(root: Node) {
     return;
   }
   if (!(root instanceof Element)) return;
+  if (root.closest("[data-kommee-language-ui]")) return;
   if (["SCRIPT", "STYLE", "CODE", "PRE"].includes(root.tagName)) return;
   for (const attr of ["placeholder", "title", "aria-label", "data-label"]) {
     const current = root.getAttribute(attr);
