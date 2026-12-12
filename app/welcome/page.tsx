@@ -26,9 +26,10 @@ export default function WelcomePage() {
               <h1>Your kitchen’s<br />right hand<span className="km-dot">.</span></h1>
               <p className="km-lead">Less admin. More cooking. Keep purchasing, invoices, stock, recipes and food safety beautifully organised in one place.</p>
               <div className="km-buttons">
-                <Link className="km-btn km-btn-accent" href="/join">Get started <MarketingIcon name="arrow" size={18} /></Link>
+                <Link className="km-btn km-btn-accent" href="/contact">Request a free demo <MarketingIcon name="arrow" size={18} /></Link>
                 <Link className="km-btn km-btn-outline" href="/demo"><MarketingIcon name="play" size={19} /> Explore the demo</Link>
               </div>
+              <p style={{ marginTop: 16 }}><Link href="/contact" style={{ textDecoration: "underline" }}>Have a question? Contact us</Link></p>
               <p className="km-hero-footnote"><MarketingIcon name="check" size={15}/> Made for chefs, managers and independent hospitality teams</p>
             </div>
             <div className="km-hero-photo" role="img" aria-label="Chef cooking in a professional restaurant kitchen" />
@@ -91,6 +92,7 @@ export default function WelcomePage() {
                   { name: "Tevalis", domain: "tevalis.com" },
                   { name: "Toast", domain: "pos.toasttab.com" },
                   { name: "Clover", domain: "clover.com" },
+                  { name: "Blinq", domain: "blinqme.com" },
                 ].map((provider) => (
                   <span key={provider.name} className="km-pos-provider">
                     {/* Provider brand icon, not an indication of an active partnership. */}
