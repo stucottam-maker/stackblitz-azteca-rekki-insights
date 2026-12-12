@@ -33,6 +33,11 @@ export function MarketingShell({
   active?: "pricing" | "features" | "about" | "connect";
   legalOnly?: boolean;
 }) {
+  // Public business contact numbers only. Hide links until explicitly configured.
+  const phone = process.env.NEXT_PUBLIC_KOMMEE_CONTACT_PHONE || "";
+  const whatsapp = process.env.NEXT_PUBLIC_KOMMEE_WHATSAPP_PHONE || "";
+  const phoneValid = /^\+[1-9]\d{7,14}$/.test(phone);
+  const whatsappValid = /^\+[1-9]\d{7,14}$/.test(whatsapp);
   return (
     <div className={`km-site${legalOnly ? " km-legal-site" : ""}`}>
       <header className="km-header">
@@ -78,6 +83,7 @@ export function MarketingShell({
               <Link href="/welcome#teams">For teams</Link>
               <Link href="/connect">Kommee Connect</Link>
               <Link href="/welcome#about">About</Link>
+              <Link href="/contact">Request a free demo</Link>
               <Link className="km-mobile-menu-primary" href="/join">Get started</Link>
               <a href="/login">Log in</a>
             </nav>
@@ -86,17 +92,20 @@ export function MarketingShell({
         </div>
       </header>
       {children}
-      <footer className="km-footer">
+      <footer className="km-footer" style={!legalOnly && whatsappValid ? {paddingBottom: "100px"} : undefined}>
         <div className="km-container km-footer-inner">
           <div><strong>kommee<span className="km-dot">.</span></strong><span>Your kitchen’s right hand.</span></div>
           {!legalOnly && <nav aria-label="Footer navigation">
-            <Link href="/pricing">Pricing</Link><Link href="/connect">Kommee Connect</Link><Link href="/demo">Explore demo</Link><Link href="/join">Join a kitchen</Link><a href="/login">Log in</a>
+            <Link href="/contact">Contact us</Link><Link href="/pricing">Pricing</Link><Link href="/connect">Kommee Connect</Link><Link href="/demo">Explore demo</Link><Link href="/join">Join a kitchen</Link><a href="/login">Log in</a>
+            {phoneValid && <a href={`tel:${phone}`}>Call {phone}</a>}
+            {whatsappValid && <a href={`https://wa.me/${whatsapp.slice(1)}`} target="_blank" rel="noopener noreferrer">WhatsApp us</a>}
             <a href="https://www.instagram.com/getkommee/" target="_blank" rel="noopener noreferrer">Instagram @getkommee</a>
           </nav>}
           <nav aria-label="Legal"><Link href="/privacy-policy">Privacy policy</Link><Link href="/delete-account">Delete account</Link></nav>
           <small>© 2026 Kommee. Built for hospitality.</small>
         </div>
       </footer>
+      {!legalOnly && whatsappValid && <a href={`https://wa.me/${whatsapp.slice(1)}`} target="_blank" rel="noopener noreferrer" aria-label="Chat with Kommee on WhatsApp" style={{position:"fixed",bottom:"max(16px, env(safe-area-inset-bottom))",right:16,zIndex:20,display:"inline-flex",alignItems:"center",gap:8,minHeight:48,padding:"10px 16px",borderRadius:30,background:"#315C46",color:"#F7F5ED",border:"2px solid #A9C9B4",boxShadow:"0 4px 16px #0002",textDecoration:"none"}}><MarketingIcon name="message" size={20}/> WhatsApp</a>}
     </div>
   );
 }
