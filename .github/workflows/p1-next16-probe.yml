@@ -1,0 +1,57 @@
+name: P1 supported-framework upgrade probe (no deployment)
+on:
+  push:
+    branches: ['dev/play-p1-next16-probe-2026-12-19']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      VERCEL_ENV: preview
+      NEXT_PUBLIC_SUPABASE_URL: https://zfkzpqqyzjizjxijmpde.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: mock-build-only-not-a-key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Resolve pinned supported framework and React dependencies
+        id: resolve
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --save-exact next@16.5.3 eslint-config-next@16.5.3 react@19.2 react-dom@19.2 eslint@9 @types/react@19 @types/react-dom@19
+          npm pkg set 'scripts.lint=eslint .' 'scripts.build=node --stack_size=8192 ./node_modules/next/dist/bin/next build --webpack'
+          cat > eslint.config.mjs <<'ESLINT'
+          import nextVitals from "eslint-config-next/core-web-vitals";
+          export default [...nextVitals, { ignores: [".next/**", "out/**", "build/**", "next-env.d.ts"] }];
+          ESLINT
+          npm audit fix --ignore-scripts --no-fund || true
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Focused regressions
+        if: steps.resolve.outcome == 'success'
+        run: node --experimental-strip-types --test scripts/test-team-invite.mjs scripts/test-server-workspace.mjs scripts/test-purchase-order.mjs scripts/test-invoice-price-safety.mjs
+      - name: Build with synthetic configuration
+        if: always() && steps.resolve.outcome == 'success'
+        run: npm run build
+      - name: Lint with upgraded tooling
+        if: always() && steps.resolve.outcome == 'success'
+        run: npm run lint
+      - name: Audit current candidate dependencies
+        if: always() && steps.resolve.outcome == 'success'
+        run: npm audit --audit-level=high
+      - name: Preserve only non-secret dependency resolution files for review
+        if: always() && steps.resolve.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: framework-resolution-review
+          path: |
+            package.json
+            package-lock.json
+            eslint.config.mjs
+          retention-days: 3
+          if-no-files-found: error
