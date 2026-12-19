@@ -2,7 +2,7 @@
   "appId": "uk.co.kommee.app",
   "appName": "Kommee",
   "webDir": "capacitor-shell",
-  "loggingBehavior": "debug",
+  "loggingBehavior": "none",
   "appendUserAgent": " KommeeAndroid/0.3",
   "backgroundColor": "#214534",
   "server": {
@@ -12,6 +12,6 @@
   "android": {
     "backgroundColor": "#214534",
     "allowMixedContent": false,
-    "webContentsDebuggingEnabled": true
+    "webContentsDebuggingEnabled": false
   }
 }

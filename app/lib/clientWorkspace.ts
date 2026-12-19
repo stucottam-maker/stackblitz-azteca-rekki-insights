@@ -179,6 +179,14 @@ export async function listAvailableWorkspaces(): Promise<WorkspaceAccess[]> {
 
   const sites = (siteRows ?? []) as SiteRow[];
 
+  const { data: assignments, error: assignmentError } = await supabase
+    .from("site_memberships")
+    .select("site_id")
+    .eq("user_id", user.id);
+  if (assignmentError) throw assignmentError;
+  const assignedSites = new Set((assignments ?? []).map(row => row.site_id as string));
+
+
   return rows.flatMap((membership) => {
     const organisation = first(membership.organisation);
     if (!organisation) return [];
@@ -189,7 +197,8 @@ export async function listAvailableWorkspaces(): Promise<WorkspaceAccess[]> {
         organisationName: organisation.name,
         role: membership.role,
         sites: sites
-          .filter((site) => site.organisation_id === membership.organisation_id)
+          .filter((site) => site.organisation_id === membership.organisation_id &&
+            (membership.role === "owner" || membership.role === "admin" || assignedSites.has(site.id)))
           .map((site) => ({
             id: site.id,
             name: site.name,
@@ -219,12 +228,15 @@ export async function resolveActiveWorkspace(): Promise<ActiveWorkspace | null> 
     stored?.explicit && stored.hostname && stored.hostname === currentHostname
   );
 
+  const accessible = available.filter(item => item.sites.length > 0);
+  if (!accessible.length) return null;
+
   let organisation = useExplicitStoredSelection
-    ? available.find((item) => item.organisationId === stored?.organisationId)
+    ? accessible.find((item) => item.organisationId === stored?.organisationId)
     : undefined;
 
   if (!organisation && hostnameHint) {
-    organisation = available.find(
+    organisation = accessible.find(
       (item) =>
         normalizeWorkspaceName(item.organisationName) ===
         normalizeWorkspaceName(hostnameHint.organisationName)
@@ -235,7 +247,7 @@ export async function resolveActiveWorkspace(): Promise<ActiveWorkspace | null> 
     organisation = available.find((item) => item.organisationId === stored.organisationId);
   }
 
-  if (!organisation) organisation = available[0];
+  if (!organisation) organisation = accessible[0];
   if (!organisation.sites.length) return null;
 
   let site =

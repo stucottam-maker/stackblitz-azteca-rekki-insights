@@ -558,12 +558,12 @@ export default function OrdersPage() {
     setMessage("WhatsApp opened. When the supplier message has gone, use Mark sent on the draft.");
   }
 
-  async function markSent(order: PurchaseOrder, sentTo?: string, copiedTo?: string[]) {
+  async function markSent(order: PurchaseOrder, sentTo?: string, copiedTo?: string[], emailMessageId?: string) {
     const now = new Date().toISOString();
     const base = orders.some((item) => item.id === order.id) ? orders : [order, ...orders];
     const next = base.map((item) =>
       item.id === order.id
-        ? { ...item, status: "Sent" as const, sentAt: item.sentAt ?? now, sentTo: sentTo ?? item.sentTo, copiedTo: copiedTo ?? item.copiedTo }
+        ? { ...item, status: "Sent" as const, sentAt: item.sentAt ?? now, sentTo: sentTo ?? item.sentTo, copiedTo: copiedTo ?? item.copiedTo, emailMessageId: emailMessageId ?? item.emailMessageId }
         : item
     );
     await persistOrders(next);
@@ -573,6 +573,7 @@ export default function OrdersPage() {
     if (sending) return;
     setSending(true);
     setMessage("");
+    let acceptedByProvider = false;
     try {
       const currentSettings = await readWorkspaceState<OrganisationSettings>(
         ORGANISATION_SETTINGS_KEY,
@@ -610,10 +611,16 @@ export default function OrdersPage() {
         throw new Error(payload.error || "The purchase order could not be sent.");
       }
 
-      await markSent(order, payload.sentTo, payload.copiedTo);
-      setMessage(`${order.id} sent directly to ${payload.sentTo}.`);
+      if (payload.sent !== true || !payload.messageId) {
+        throw new Error("Email acceptance not confirmed. Check before retrying.");
+      }
+      acceptedByProvider = true;
+      await markSent(order, payload.sentTo, payload.copiedTo, payload.messageId);
+      setMessage(`${order.id} accepted by the email provider for ${payload.sentTo}. Delivery is not yet confirmed.`);
     } catch (error: any) {
-      setMessage(`Order kept as Draft. ${error?.message || "Sending failed."}`);
+      setMessage(acceptedByProvider
+        ? "Email accepted, but saving the order status failed. Do not resend until delivery has been checked."
+        : `Order remains a Draft; delivery is not confirmed. ${error?.message || "Check before retrying."}`);
     } finally {
       setSending(false);
     }
@@ -630,8 +637,8 @@ export default function OrdersPage() {
         body:JSON.stringify({order,settings:currentSettings,testMode:true})
       });
       const payload=await response.json();
-      if(!response.ok)throw new Error(payload.error||'Test email failed.');
-      setMessage(`TEST email sent to ${payload.sentTo}. This order remains a draft; no supplier was contacted.`);
+      if(!response.ok || payload.sent !== true || !payload.messageId)throw new Error(payload.error||'Test email acceptance not confirmed.');
+      setMessage(`TEST email accepted for ${payload.sentTo}. Check your inbox to confirm delivery. This order remains a draft; no supplier was contacted.`);
     }catch(error:any){setMessage(`Test not sent: ${error?.message||'Unknown error'}`);}
     finally{setSending(false);}
   }

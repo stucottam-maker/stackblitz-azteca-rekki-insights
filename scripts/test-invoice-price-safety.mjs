@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { evaluateInvoiceLinePrice, validPriceDate, validPriceUnit, numberOrNull } from '../app/lib/invoicePriceSafety.ts';
+const date='2026-12-18';const sample={quantity:5,unitPrice:2,total:10,priceUnit:'kg'};
+const price=(changes={},d=date)=>evaluateInvoiceLinePrice({...sample,...changes},d).latestPrice;
+test('valid exact arithmetic accepts a positive current price',()=>assert.equal(price(),2));
+test('valid decimal numeric OCR strings accepted',()=>assert.equal(price({quantity:'5',unitPrice:'2.25',total:'11.25'}),2.25));
+test('derive unit cost only when actual unit price absent',()=>assert.equal(price({unitPrice:null}),2));
+test('no price update when date absent, impossible or future',()=>{for(const d of [null,validPriceDate('2026-02-30','2026-12-19'),validPriceDate('2026-12-20','2026-12-19')])assert.equal(price({},d),null);});
+test('valid leap date and today accepted',()=>{assert.equal(validPriceDate('2024-02-29','2026-12-19'),'2024-02-29');assert.equal(validPriceDate('2026-12-19','2026-12-19'),'2026-12-19');});
+test('no price update when unit missing or malformed',()=>{for(const unit of [null,'','\nkg',{},'x'.repeat(101)])assert.equal(price({priceUnit:unit}),null);assert.equal(validPriceUnit(' kg '),'kg');});
+test('reject missing, non-positive and non-numeric quantity',()=>{for(const quantity of [null,0,-1,true,{},'no'])assert.equal(price({quantity}),null);});
+test('reject negative, zero and non-numeric unit prices',()=>{for(const unitPrice of [0,-2,true,{},'invalid',Infinity])assert.equal(price({unitPrice}),null);});
+test('reject invalid supplied total, or inconsistent arithmetic',()=>{for(const total of [true,{},'invalid',99,0])assert.equal(price({total}),null);});
+test('rounding tolerance accepts line rounding, not large mismatch',()=>{assert.equal(price({total:10.01}),2);assert.equal(price({total:10.2}),null);});
+test('numeric coercion rejects booleans objects and blank inputs',()=>{for(const value of [false,true,{},[],null,undefined,' ','invalid',Infinity])assert.equal(numberOrNull(value),null);});
+test('non-finite division cannot become latest price',()=>assert.equal(price({quantity:1e-300,unitPrice:null,total:1e300}),null));

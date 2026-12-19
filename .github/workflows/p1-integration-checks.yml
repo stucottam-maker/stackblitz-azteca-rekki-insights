@@ -1,0 +1,43 @@
+name: P1 integration checks (no deployment)
+
+on:
+  push:
+    branches: ['dev/play-p1-integration-2026-12-19']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p1-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      VERCEL_ENV: preview
+      NEXT_PUBLIC_SUPABASE_URL: https://zfkzpqqyzjizjxijmpde.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: mock-build-only-not-a-key
+    steps:
+      - name: Checkout candidate without persisted credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Node runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run focused mocked regressions (no network)
+        run: node --experimental-strip-types --test scripts/test-team-invite.mjs scripts/test-server-workspace.mjs scripts/test-purchase-order.mjs scripts/test-invoice-price-safety.mjs
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Build with synthetic public config, no service keys
+        run: npm run build
+      - name: Dependency audit
+        if: always()
+        run: npm audit --audit-level=high

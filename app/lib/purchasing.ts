@@ -33,6 +33,7 @@ export type PurchaseOrder = {
   supplierEmail?: string;
   createdAt: string;
   sentAt?: string;
+  emailMessageId?: string;
   sentTo?: string;
   copiedTo?: string[];
   receivedAt?: string;
