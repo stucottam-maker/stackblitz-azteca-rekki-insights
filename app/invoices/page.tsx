@@ -128,7 +128,8 @@ export default function InvoicesPage() {
   }
 
   useEffect(() => {
-    void loadInvoices();
+    const frame = requestAnimationFrame(() => void loadInvoices());
+    return () => cancelAnimationFrame(frame);
   }, [loadInvoices]);
 
   const totalSpend = invoices.reduce(

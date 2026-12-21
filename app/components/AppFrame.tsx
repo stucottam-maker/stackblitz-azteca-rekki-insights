@@ -1,7 +1,8 @@
 "use client";
+import { useHydrated } from "@/app/lib/useHydrated";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import AndroidWidgetSync from "./AndroidWidgetSync";
 import AuthGate from "./AuthGate";
@@ -20,12 +21,15 @@ function isAndroidMarketingRoute(path: string) {
 export default function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthScreen = pathname === "/login" || pathname === "/reset-password";
-  const [marketingRoot, setMarketingRoot] = useState<boolean | null>(null);
-  const [nativeKommee, setNativeKommee] = useState(false);
+  const hydrated = useHydrated();
+  const nativeKommee = hydrated && /\bKommeeAndroid\b/i.test(navigator.userAgent);
+  const marketingRoot = hydrated ? ["kommee.co.uk", "www.kommee.co.uk"].includes(window.location.hostname.toLowerCase())
+    && new URLSearchParams(window.location.search).get("app") !== "1"
+    && !/; wv\)|\bKommeeAndroid\b/i.test(navigator.userAgent) : null;
 
   useEffect(() => {
     const native = /\bKommeeAndroid\b/i.test(navigator.userAgent);
-    setNativeKommee(native);
+
     if (!native) return;
     if (isAndroidMarketingRoute(pathname)) {
       window.location.replace("/?app=1");
@@ -51,14 +55,6 @@ export default function AppFrame({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("click", guard, true);
   }, [pathname]);
 
-
-  useEffect(() => {
-    const host = window.location.hostname.toLowerCase();
-    const isPublicHost = host === "kommee.co.uk" || host === "www.kommee.co.uk";
-    const launchApp = new URLSearchParams(window.location.search).get("app") === "1";
-    const nativeWebView = /; wv\)|\bKommeeAndroid\b/i.test(navigator.userAgent);
-    setMarketingRoot(isPublicHost && !launchApp && !nativeWebView);
-  }, [pathname]);
 
   if (nativeKommee && isAndroidMarketingRoute(pathname)) return null;
 

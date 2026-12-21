@@ -225,7 +225,8 @@ export default function IngredientsPage() {
   }, [router]);
 
   useEffect(() => {
-    void loadIngredients();
+    const frame = requestAnimationFrame(() => void loadIngredients());
+    return () => cancelAnimationFrame(frame);
   }, [loadIngredients]);
 
   const categories = useMemo(() => {

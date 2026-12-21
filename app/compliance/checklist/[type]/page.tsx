@@ -1,6 +1,7 @@
 'use client';
+import { useHydrated } from "@/app/lib/useHydrated";
 
-import { useEffect, useMemo, useState } from 'react';
+import { use, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../../lib/supabase';
 import { useWorkspace } from '../../../components/WorkspaceProvider';
@@ -33,29 +34,33 @@ const templates: Record<string, {title:string; description:string; questions:str
   ]}
 };
 
-export default function ChecklistPage({params}:{params:{type:string}}) {
+export default function ChecklistPage({params: routeParams}:{params:Promise<{type:string}>}) {
+  const params = use(routeParams);
   const {activeWorkspace} = useWorkspace();
   const template = templates[params.type];
-  const [answers,setAnswers] = useState<Record<string,Response>>({});
-  const [loaded,setLoaded] = useState(false);
+  const key = activeWorkspace && template ? ['ki-compliance-draft',activeWorkspace.organisationId,activeWorkspace.siteId,params.type,new Date().toISOString().slice(0,10)].join(':') : '';
+  const hydrated = useHydrated();
+  return hydrated ? <ChecklistForm key={key} draftKey={key} params={params} /> : null;
+}
+
+function ChecklistForm({params,draftKey}:{params:{type:string};draftKey:string}) {
+  const {activeWorkspace} = useWorkspace();
+  const template = templates[params.type];
+  const [answers,updateAnswers] = useState<Record<string,Response>>(() => {
+    try { return JSON.parse(localStorage.getItem(draftKey) || '{}') || {}; }
+    catch { return {}; }
+  });
   const [submitted,setSubmitted] = useState(false);
   const [submitting,setSubmitting] = useState(false);
   const [note,setNote] = useState('');
-  const key = activeWorkspace && template ? ['ki-compliance-draft',activeWorkspace.organisationId,activeWorkspace.siteId,params.type,new Date().toISOString().slice(0,10)].join(':') : '';
-  useEffect(() => {
-    setLoaded(false);
-    setSubmitted(false);
-    if (!key) return;
-    try {
-      const value=localStorage.getItem(key);
-      setAnswers(value ? JSON.parse(value) : {});
-    } catch {setAnswers({});}
-    setLoaded(true);
-  },[key]);
-  useEffect(() => {
-    if(!key || !loaded) return;
-    try {localStorage.setItem(key,JSON.stringify(answers));} catch {setNote('Draft could not be saved on this device.');}
-  },[key,loaded,answers]);
+
+  function setAnswers(change: (current: typeof answers) => typeof answers) {
+    const next = change(answers);
+    updateAnswers(next);
+    if (!draftKey) return;
+    try { localStorage.setItem(draftKey, JSON.stringify(next)); }
+    catch { setNote('Draft could not be saved on this device.'); }
+  }
   const total=template?.questions.length ?? 0;
   const count=useMemo(()=>template?.questions.filter((_,i)=>Boolean(answers[String(i)]?.answer)).length ?? 0,[answers,template]);
   const isPestQuestion = (question:string) => question.startsWith('Any sign of pests?');

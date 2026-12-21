@@ -43,7 +43,12 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-export default function Sidebar({ active }: SidebarProps) {
+export default function Sidebar(props: SidebarProps) {
+  const pathname = usePathname();
+  return <Navigation key={pathname} {...props} />;
+}
+
+function Navigation({ active }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const navRef = useRef<HTMLElement>(null);
@@ -90,10 +95,6 @@ export default function Sidebar({ active }: SidebarProps) {
     const option = workspaceOptions.find((item) => item.value === value);
     if (option) void switchWorkspace(option.organisationId, option.siteId);
   }
-
-  useEffect(() => {
-    setMobileMoreOpen(false);
-  }, [pathname]);
 
   useEffect(() => {
     const nav = navRef.current;

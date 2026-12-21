@@ -89,8 +89,8 @@ export default function ReportsPage() {
     number | null
   >(null);
   const [activeView, setActiveView] = useState<ReportView>("overview");
-  const [openingStockTakeId, setOpeningStockTakeId] = useState("");
-  const [closingStockTakeId, setClosingStockTakeId] = useState("");
+  const [openingChoice, setOpeningStockTakeId] = useState("");
+  const [closingChoice, setClosingStockTakeId] = useState("");
 
   useEffect(() => {
     loadInsightWorkspaceData()
@@ -116,29 +116,11 @@ export default function ReportsPage() {
     });
   }, [stockTakes]);
 
-  useEffect(() => {
-    if (sortedStockTakes.length < 2) return;
-
-    const openingIndex = sortedStockTakes.findIndex(
-      (stockTake) => stockTakeKey(stockTake) === openingStockTakeId
-    );
-    const closingIndex = sortedStockTakes.findIndex(
-      (stockTake) => stockTakeKey(stockTake) === closingStockTakeId
-    );
-
-    if (
-      openingIndex < 0 ||
-      closingIndex < 0 ||
-      openingIndex >= closingIndex
-    ) {
-      setOpeningStockTakeId(
-        stockTakeKey(sortedStockTakes[sortedStockTakes.length - 2])
-      );
-      setClosingStockTakeId(
-        stockTakeKey(sortedStockTakes[sortedStockTakes.length - 1])
-      );
-    }
-  }, [sortedStockTakes, openingStockTakeId, closingStockTakeId]);
+  const openingIndex = sortedStockTakes.findIndex(item => stockTakeKey(item) === openingChoice);
+  const closingIndex = sortedStockTakes.findIndex(item => stockTakeKey(item) === closingChoice);
+  const useDefaultRange = sortedStockTakes.length >= 2 && (openingIndex < 0 || closingIndex <= openingIndex);
+  const openingStockTakeId = useDefaultRange ? stockTakeKey(sortedStockTakes[sortedStockTakes.length - 2]) : openingChoice;
+  const closingStockTakeId = useDefaultRange ? stockTakeKey(sortedStockTakes[sortedStockTakes.length - 1]) : closingChoice;
 
   const selectedOpeningStockTake = useMemo(
     () =>

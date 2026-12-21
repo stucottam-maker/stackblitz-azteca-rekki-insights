@@ -31,7 +31,7 @@ export default function ComplianceReviewPage(){
    setLoading(false);
   }
   load();return()=>{active=false;};
- },[activeWorkspace?.organisationId,activeWorkspace?.siteId]);
+ },[activeWorkspace]);
  async function review(item:Submission){
   setBusy(item.id);setMessage('');
   try{

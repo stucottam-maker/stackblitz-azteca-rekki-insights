@@ -1,31 +1,27 @@
 "use client";
+import { useHydrated } from "@/app/lib/useHydrated";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { supabase } from "../../lib/supabase";
 
 export default function InvoiceReviewPage() {
+  return useHydrated() ? <InvoiceReview /> : null;
+}
+
+function InvoiceReview() {
   const router = useRouter();
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [invoices, setInvoices] = useState<any[]>(() => {
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem("extractedInvoices") || "[]");
+      return Array.isArray(parsed) ? parsed : Array.isArray(parsed?.invoices) ? parsed.invoices : [];
+    } catch { return []; }
+  });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    try {
-      const stored = sessionStorage.getItem("extractedInvoices");
-      if (!stored) return;
 
-      const parsed = JSON.parse(stored);
-      if (Array.isArray(parsed)) setInvoices(parsed);
-      else if (Array.isArray(parsed?.invoices)) setInvoices(parsed.invoices);
-    } catch (error) {
-      console.error("Review load error", error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   async function saveInvoices() {
     try {
@@ -90,10 +86,6 @@ export default function InvoiceReviewPage() {
     } finally {
       setSaving(false);
     }
-  }
-
-  if (loading) {
-    return <div className="page">Loading invoices…</div>;
   }
 
   return (

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { MarketingShell, MarketingIcon } from "../components/MarketingShell";
 
@@ -94,7 +95,7 @@ export default function WelcomePage() {
                 ].map((provider) => (
                   <span key={provider.name} className="km-pos-provider">
                     {/* Provider brand icon, not an indication of an active partnership. */}
-                    <img
+                    <Image unoptimized
                       src={`https://www.google.com/s2/favicons?domain=${provider.domain}&sz=128`}
                       alt=""
                       width="28"

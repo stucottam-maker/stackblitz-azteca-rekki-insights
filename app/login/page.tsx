@@ -1,4 +1,5 @@
 "use client";
+import { useHydrated } from "@/app/lib/useHydrated";
 
 
 import KitchenLogo from "../components/KitchenLogo";
@@ -19,8 +20,13 @@ function loginDestination() {
 }
 
 export default function LoginPage() {
-  const [mode, setMode] = useState<LoginMode>("signin");
-  const [email, setEmail] = useState("");
+  return useHydrated() ? <LoginForm /> : null;
+}
+
+function LoginForm() {
+  const params = new URLSearchParams(window.location.search);
+  const [mode, setMode] = useState<LoginMode>(params.get("activate") === "1" ? "activate" : "signin");
+  const [email, setEmail] = useState(params.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -29,10 +35,6 @@ export default function LoginPage() {
 
   useEffect(() => {
     let active = true;
-    const params = new URLSearchParams(window.location.search);
-    setEmail(params.get("email") ?? "");
-    if (params.get("activate") === "1") setMode("activate");
-
     void supabase.auth.getSession()
       .then(({ data }) => {
         if (active && data.session) window.location.replace(loginDestination());

@@ -135,7 +135,8 @@ export default function SettingsPage() {
   }
 
   useEffect(() => {
-    void loadTeam();
+    const frame = requestAnimationFrame(() => void loadTeam());
+    return () => cancelAnimationFrame(frame);
   }, [activeWorkspace?.organisationId, activeWorkspace?.siteId]);
 
   async function submit(event: FormEvent) {

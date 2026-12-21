@@ -92,7 +92,8 @@ export default function SupplierCataloguePage() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const frame = requestAnimationFrame(() => void load());
+    return () => cancelAnimationFrame(frame);
   }, [load]);
 
   const suppliers = useMemo(

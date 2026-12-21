@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '../lib/supabase';
 import { useWorkspace } from '../components/WorkspaceProvider';
@@ -35,9 +35,10 @@ export default function CompliancePage() {
     } catch(err) {setFeedback(err instanceof Error?err.message:'Could not save record.');return false;}
     finally {setSaving(false);}
   }
-  const searchParams = useSearchParams();
-  const [tab, setTab] = useState<'today' | 'temperatures' | 'deliveries'>('today');
-  useEffect(() => { const selected=searchParams.get('tab'); if(selected==='temperatures'||selected==='deliveries') setTab(selected); },[searchParams]);
+  const selected = useSearchParams().get('tab');
+  const [choice, setChoice] = useState<{source: string | null; tab: 'today' | 'temperatures' | 'deliveries'}>();
+  const tab = choice && choice.source === selected ? choice.tab :
+    selected === 'temperatures' || selected === 'deliveries' ? selected : 'today';
   const equipmentNames = ['Walk-in fridge','Prep fridge','Upright fridge','Freezer','Other equipment'];
   const [temperatures, setTemperatures] = useState<Record<string,string>>({});
   const [readings, setReadings] = useState<{equipment:string; temperature:number; at:string}[]>([]);
@@ -60,7 +61,7 @@ export default function CompliancePage() {
       <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Submitted checklists and measurements are saved to your selected site for review. Follow your site&apos;s approved food safety procedures; automated limits and scheduling are not yet configured.</p>{site && <p className="text-sm text-slate-600">Site: {site.name}</p>}{feedback && <p role="status" className="rounded-xl bg-slate-100 p-3 text-sm">{feedback}</p>}
       <Link href="/compliance/review" className="block rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900">Checklist records & manager review →</Link>
       <nav className="flex gap-2 overflow-x-auto">
-        {(['today','temperatures','deliveries'] as const).map(t => <button key={t} onClick={() => setTab(t)} className={`rounded-xl px-4 py-2 text-sm font-medium capitalize ${tab === t ? 'bg-teal-800 text-white' : 'bg-white text-slate-700'}`}>{t}</button>)}
+        {(['today','temperatures','deliveries'] as const).map(t => <button key={t} onClick={() => setChoice({source: selected, tab: t})} className={`rounded-xl px-4 py-2 text-sm font-medium capitalize ${tab === t ? 'bg-teal-800 text-white' : 'bg-white text-slate-700'}`}>{t}</button>)}
       </nav>
       {tab === 'today' && <>
         <section className="rounded-3xl bg-teal-900 p-5 text-white"><p className="text-sm opacity-80">Daily Checks</p><h2 className="mt-1 text-2xl font-bold">Today&apos;s food safety checks</h2><p className="mt-2 text-sm text-teal-50">Open scheduled tasks or start an extra check when needed. Submitted checks are stored for manager review.</p></section>

@@ -1,4 +1,5 @@
 "use client";
+import { useHydrated } from "@/app/lib/useHydrated";
 
 import { useEffect, useState } from "react";
 
@@ -30,7 +31,7 @@ export default function PwaInstallButton({
   const [installing, setInstalling] = useState(false);
 
   useEffect(() => {
-    setInstalled(isStandalone());
+
 
     if ("serviceWorker" in navigator) {
       const registerServiceWorker = () => {
@@ -65,7 +66,8 @@ export default function PwaInstallButton({
     };
   }, []);
 
-  if (installed) {
+  const hydrated = useHydrated();
+  if (installed || (hydrated && isStandalone())) {
     return compact ? null : (
       <div className="pwa-installed-note" role="status">
         ✓ Kommee is installed on this device

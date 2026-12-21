@@ -105,6 +105,11 @@ function RecipeRow({ view }: { view: RecipeView }) {
 
 export default function RecipesPage() {
   const { activeWorkspace } = useWorkspace();
+  return <WorkspaceRecipes key={activeWorkspace?.organisationId} />;
+}
+
+function WorkspaceRecipes() {
+  const { activeWorkspace } = useWorkspace();
   const recipes = useMemo(() => {
     const organisationId = activeWorkspace?.organisationId;
     if (usesAztecaLegacyCatalogue(organisationId)) return legacyRecipes;
@@ -112,19 +117,12 @@ export default function RecipesPage() {
     return [];
   }, [activeWorkspace?.organisationId]);
   const [stored, setStored] = useState<Record<string, StoredRecipePayload>>({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(recipes.length > 0);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    setStored({});
-    setLoading(true);
-
     const keys = recipes.map((recipe) => `recipe:${recipeSlug(recipe.name)}`);
-    if (!keys.length) {
-      setLoading(false);
-      return;
-    }
-
+    if (!keys.length) return;
     readWorkspaceStates(keys)
       .then((state) => {
         setStored(

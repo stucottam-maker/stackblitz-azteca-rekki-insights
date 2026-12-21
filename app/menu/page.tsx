@@ -50,6 +50,11 @@ function formatMoney(value: number | null | undefined) {
 
 export default function MenuPage() {
   const { activeWorkspace } = useWorkspace();
+  return <WorkspaceMenu key={activeWorkspace?.organisationId} />;
+}
+
+function WorkspaceMenu() {
+  const { activeWorkspace } = useWorkspace();
   const menuSections = useMemo(() => {
     const organisationId = activeWorkspace?.organisationId;
     if (usesAztecaLegacyCatalogue(organisationId)) return legacyMenuSections;
@@ -64,18 +69,11 @@ export default function MenuPage() {
   }, [activeWorkspace?.organisationId]);
 
   const [storedRecipes, setStoredRecipes] = useState<Record<string, StoredRecipePayload>>({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(recipes.length > 0);
 
   useEffect(() => {
-    setStoredRecipes({});
-    setLoading(true);
-
     const keys = recipes.map((recipe) => `recipe:${recipeSlug(recipe.name)}`);
-    if (!keys.length) {
-      setLoading(false);
-      return;
-    }
-
+    if (!keys.length) return;
     readWorkspaceStates(keys)
       .then((state) => {
         setStoredRecipes(

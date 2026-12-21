@@ -167,11 +167,7 @@ export default function RecipeDetailPage() {
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
-    if (!baseRecipe) {
-      setLoading(false);
-      return;
-    }
-
+    if (!baseRecipe) return;
     const recipeKeys = recipes.map((item) => recipeKey(item.name));
     readWorkspaceStates(["ingredientPrices", ...recipeKeys])
       .then((state) => {
@@ -351,7 +347,7 @@ export default function RecipeDetailPage() {
     }
   }
 
-  if (loading) return <div className="page"><div className="panel">Loading recipe…</div></div>;
+  if (baseRecipe && loading) return <div className="page"><div className="panel">Loading recipe…</div></div>;
   if (!baseRecipe || !recipe) {
     return (
       <div className="page">
