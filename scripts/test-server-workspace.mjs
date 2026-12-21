@@ -29,7 +29,7 @@ const {requireOrganisation}=await import(pathToFileURL(join(dir,'auth.mts')).hre
 const {reset,log}=await import(pathToFileURL(join(dir,'mock.mjs')).href);
 const org='10000000-0000-4000-8000-000000000001', otherOrg='10000000-0000-4000-8000-000000000002';
 const a='20000000-0000-4000-8000-000000000001', b='20000000-0000-4000-8000-000000000002', foreign='20000000-0000-4000-8000-000000000003';
-function scenario({role='member',assigned=[b],...rest}={}){reset({organisation_members:[{user_id:'user',organisation_id:org,role}],sites:[{id:a,organisation_id:org,name:'A'},{id:b,organisation_id:org,name:'B'},{id:foreign,organisation_id:otherOrg,name:'C'}],site_memberships:assigned.map(site_id=>({user_id:'user',site_id,site:{id:site_id,organisation_id:site_id===foreign?otherOrg:org}})),...rest});}
+function scenario({role='member',assigned=[b],...rest}={}){reset({billing_access:[{organisation_id:org,valid_until:'2099-01-01'}],organisation_members:[{user_id:'user',organisation_id:org,role}],sites:[{id:a,organisation_id:org,name:'A'},{id:b,organisation_id:org,name:'B'},{id:foreign,organisation_id:otherOrg,name:'C'}],site_memberships:assigned.map(site_id=>({user_id:'user',site_id,site:{id:site_id,organisation_id:site_id===foreign?otherOrg:org}})),...rest});}
 const req=(cookie,token='valid')=>new Request('https://example.invalid/api/orders',{headers:{...(token?{authorization:'Bearer '+token}:{}),...(cookie!==undefined?{cookie}:{})}});
 const selection=(o,s)=>`kommee_workspace=${o}.${s}`;
 const fail=(promise,status)=>assert.rejects(promise,e=>e.status===status);
@@ -49,3 +49,7 @@ test('encoded garbage is rejected',async()=>{scenario();await fail(requireOrgani
 test('extra cookie segments rejected',async()=>{scenario();await fail(requireOrganisation(req(selection(org,b)+'.extra')),400);});
 test('ambiguous duplicate cookies rejected',async()=>{scenario();await fail(requireOrganisation(req(selection(org,b)+'; '+selection(org,a))),400);});
 test('site assignment query failure does not grant access',async()=>{scenario({errorTable:'site_memberships'});await assert.rejects(requireOrganisation(req()),/simulated query failure/);});
+test('missing subscription denied',async()=>{scenario({billing_access:[]});await fail(requireOrganisation(req()),402);});
+test('expired access denied',async()=>{scenario({billing_access:[{organisation_id:org,valid_until:'2020-01-01'}]});await fail(requireOrganisation(req()),402);});
+test('other tenant subscription cannot grant access',async()=>{scenario({billing_access:[{organisation_id:otherOrg,valid_until:'2099-01-01'}]});await fail(requireOrganisation(req()),402);});
+test('billing outage fails closed',async()=>{scenario({errorTable:'billing_access'});await fail(requireOrganisation(req()),503);});

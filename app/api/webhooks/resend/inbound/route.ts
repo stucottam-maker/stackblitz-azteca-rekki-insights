@@ -8,7 +8,7 @@ import {
   runInvoiceExtractionJob,
 } from "../../../../lib/invoiceJobs";
 import { matchInvoiceToPurchaseOrder } from "../../../../lib/orderMatching";
-import { serviceSupabase } from "../../../../lib/serverAuth";
+import { serviceSupabase, requireSubscription } from "../../../../lib/serverAuth";
 import { numberOrNull, validPriceDate, validPriceUnit, evaluateInvoiceLinePrice } from "../../../../lib/invoicePriceSafety";
 
 export const runtime = "nodejs";
@@ -288,6 +288,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ accepted: true, ignored: "Ambiguous inbound restaurant" });
   }
 
+  await requireSubscription(route.organisation_id);
   const { data: existing } = await serviceSupabase
     .from("inbound_invoice_emails")
     .select("id,status,organisation_id,site_id")

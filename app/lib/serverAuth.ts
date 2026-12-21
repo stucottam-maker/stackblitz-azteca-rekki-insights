@@ -171,6 +171,7 @@ export async function requireOrganisation(request: Request) {
     );
   }
 
+  await requireSubscription(membership.organisation_id);
   return {
     token,
     user: authData.user,
@@ -193,4 +194,13 @@ export function authErrorResponse(error: unknown) {
         ? err?.message || "Server error"
         : err?.message || "Unauthorized",
   };
+}
+
+export async function requireSubscription(organisationId: string) {
+  const { data, error } = await serviceSupabase.from("billing_access")
+    .select("valid_until").eq("organisation_id", organisationId).limit(1);
+  if (error) throw Object.assign(new Error("Billing verification unavailable."), { status: 503 });
+  if (!(Date.parse(data?.[0]?.valid_until ?? "") > Date.now())) {
+    throw Object.assign(new Error("An active subscription is required."), { status: 402 });
+  }
 }
