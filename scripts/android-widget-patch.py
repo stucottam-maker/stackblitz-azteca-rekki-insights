@@ -35,7 +35,7 @@ public class MainActivity extends BridgeActivity {
     private void routeWidgetIntent(Intent intent) {
         if (intent == null) return;
         String path = intent.getStringExtra("ki_path");
-        if (path == null || !path.startsWith("/") || getBridge() == null || getBridge().getWebView() == null) {
+        if (path == null || !path.matches("/(?:orders|invoices/upload|stock|reports|recipes|insights)?") || getBridge() == null || getBridge().getWebView() == null) {
             return;
         }
         final String url = BASE_URL + path;
@@ -63,7 +63,7 @@ public class KommeeWidgetPlugin extends Plugin {
 
     @PluginMethod
     public void update(PluginCall call) {
-        SharedPreferences.Editor editor = WidgetSupport.prefs(getContext()).edit();
+        SharedPreferences.Editor editor = WidgetSupport.prefs(getContext()).edit().clear();
         for (String key : KEYS) {
             String value = call.getString(key);
             if (value != null) editor.putString(key, value);
@@ -436,19 +436,19 @@ for path, content in files.items():
 manifest = ROOT / "AndroidManifest.xml"
 text = manifest.read_text()
 receivers = r'''
-        <receiver android:name=".QuickActionsWidget" android:exported="true">
+        <receiver android:name=".QuickActionsWidget" android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/quick_actions_widget_info" />
         </receiver>
-        <receiver android:name=".KitchenTodayWidget" android:exported="true">
+        <receiver android:name=".KitchenTodayWidget" android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/kitchen_today_widget_info" />
         </receiver>
-        <receiver android:name=".ManagerOverviewWidget" android:exported="true">
+        <receiver android:name=".ManagerOverviewWidget" android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -458,7 +458,11 @@ receivers = r'''
 
 if ".QuickActionsWidget" not in text:
     text = text.replace("</application>", receivers + "\n    </application>", 1)
-    manifest.write_text(text)
+text = text.replace('android:allowBackup="true"', 'android:allowBackup="false"')
+for widget in ["QuickActionsWidget", "KitchenTodayWidget", "ManagerOverviewWidget"]:
+    receiver = f'<receiver android:name=".{widget}"'
+    text = text.replace(receiver + ' android:exported="true"', receiver + ' android:exported="false"')
+manifest.write_text(text)
 
 print("Kommee Android widgets installed into generated project")
 print(manifest.read_text())

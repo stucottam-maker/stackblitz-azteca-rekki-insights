@@ -40,10 +40,21 @@ function compactIssue(value: string | undefined, fallback: string) {
 
 export default function AndroidWidgetSync() {
   const pathname = usePathname();
-  const { activeWorkspace } = useWorkspace();
+  const { activeWorkspace, switching } = useWorkspace();
+
+  // A full empty snapshot clears the native cache on logout and restaurant changes.
+  useEffect(() => {
+    if (!isKommeeAndroid()) return;
+    const clear = () => {
+      const plugin = (window as CapacitorWindow).Capacitor?.Plugins?.KommeeWidget;
+      if (plugin?.update) void plugin.update({}).catch(() => console.warn("Widget reset failed"));
+    };
+    clear();
+    return clear;
+  }, [activeWorkspace, switching]);
 
   useEffect(() => {
-    if (!isKommeeAndroid() || !activeWorkspace) return;
+    if (!isKommeeAndroid() || !activeWorkspace || switching) return;
 
     const workspace = activeWorkspace;
     let cancelled = false;
@@ -124,7 +135,7 @@ export default function AndroidWidgetSync() {
       window.removeEventListener("focus", onFocus);
       window.clearInterval(timer);
     };
-  }, [activeWorkspace, pathname]);
+  }, [activeWorkspace, pathname, switching]);
 
   return null;
 }
