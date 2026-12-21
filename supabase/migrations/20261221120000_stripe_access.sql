@@ -25,8 +25,12 @@ declare relation text;
 begin
   foreach relation in array array['workspace_state','ingredients','suppliers','supplier_products',
     'ingredient_prices','invoices','invoice_extraction_jobs','compliance_checks',
-    'compliance_checklist_submissions','inbound_invoice_routes','inbound_invoice_emails']
+    'compliance_checklist_submissions','inbound_invoice_routes','inbound_invoice_emails',
+    'compliance_equipment','compliance_extra_records']
   loop
+    -- These two legacy extensions are present only in some installations.
+    if relation in ('compliance_equipment','compliance_extra_records')
+       and to_regclass('public.' || relation) is null then continue; end if;
     execute format('alter table public.%I enable row level security', relation);
     execute format('create policy paid_access on public.%I as restrictive for all to authenticated
                     using (private.has_subscription(organisation_id))
