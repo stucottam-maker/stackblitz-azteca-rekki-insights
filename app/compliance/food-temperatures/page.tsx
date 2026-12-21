@@ -52,7 +52,7 @@ export default function FoodTemperaturesPage(){
       {kind==='cooling' && <><label className="block text-sm font-semibold">Cooling method<input required value={method} onChange={e=>setMethod(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 p-3" placeholder="e.g. blast chiller"/></label><label className="block text-sm font-semibold">Start time<input required type="datetime-local" value={start} onChange={e=>setStart(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 p-3"/></label><label className="block text-sm font-semibold">Finish time<input required type="datetime-local" min={start||undefined} value={finish} onChange={e=>setFinish(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 p-3"/></label></>}
       <button disabled={saving||!activeWorkspace} className="min-h-14 w-full rounded-2xl bg-teal-800 p-3 font-semibold text-white disabled:opacity-40">{saving?'Saving…':'Submit for review'}</button>
       {message && <p role="status" className="text-sm text-teal-900">{message}</p>}
-      <p className="text-xs text-slate-500">Use your approved food safety procedures and existing records. This beta does not yet determine whether readings pass HACCP limits.</p>
+      <p className="text-xs text-slate-500">Use your approved food safety procedures and existing records. Check each reading against your HACCP limits.</p>
     </form>
   </div></main>;
 }
