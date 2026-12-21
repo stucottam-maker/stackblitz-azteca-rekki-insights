@@ -554,7 +554,7 @@ export default function OrdersPage() {
       settings
     );
     const body = orderEmailBody(order, currentSettings.name);
-    window.location.href = `https://wa.me/${String(profile.whatsapp || "").replace(/[^0-9]/g, "")}?text=${encodeURIComponent(body)}`;
+    window.location.assign(`https://wa.me/${String(profile.whatsapp || "").replace(/[^0-9]/g, "")}?text=${encodeURIComponent(body)}`);
     setMessage("WhatsApp opened. When the supplier message has gone, use Mark sent on the draft.");
   }
 
@@ -626,23 +626,6 @@ export default function OrdersPage() {
     }
   }
 
-  async function sendTestOrder(order: PurchaseOrder) {
-    if(sending)return;
-    setSending(true);setMessage('');
-    try {
-      const token=await accessToken();
-      const currentSettings=await readWorkspaceState<OrganisationSettings>(ORGANISATION_SETTINGS_KEY,settings);
-      const response=await fetch('/api/orders/send',{
-        method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
-        body:JSON.stringify({order,settings:currentSettings,testMode:true})
-      });
-      const payload=await response.json();
-      if(!response.ok || payload.sent !== true || !payload.messageId)throw new Error(payload.error||'Test email acceptance not confirmed.');
-      setMessage(`TEST email accepted for ${payload.sentTo}. Check your inbox to confirm delivery. This order remains a draft; no supplier was contacted.`);
-    }catch(error:any){setMessage(`Test not sent: ${error?.message||'Unknown error'}`);}
-    finally{setSending(false);}
-  }
-
   async function createOrder() {
     if (!selectedSupplier || selectedLines.length === 0) {
       setMessage("Add at least one item first.");
@@ -653,11 +636,12 @@ export default function OrdersPage() {
       settings
     );
     const profile = supplierProfile(selectedSupplier);
+    const created = new Date();
     const order: PurchaseOrder = {
-      id: `PO-${Date.now()}`,
+      id: `PO-${created.getTime()}`,
       supplier: selectedSupplier,
       supplierEmail: profile?.email,
-      createdAt: new Date().toISOString(),
+      createdAt: created.toISOString(),
       status: "Draft",
       lines: selectedLines,
       estimatedTotal,
@@ -809,7 +793,6 @@ export default function OrdersPage() {
                       <button type="button" className="secondary-inline-button" onClick={() => applyPreviousOrder(order)}>Repeat</button>
                       {order.status === "Draft" && (
                         <>
-                          <button type="button" className="secondary-inline-button" disabled={sending} onClick={() => void sendTestOrder(order)}>Send TEST to my email</button>
                           <button type="button" className="primary-button" disabled={sending} onClick={() => void sendOrder(order)}>
                             {sending ? "Sending…" : "Send now"}
                           </button>

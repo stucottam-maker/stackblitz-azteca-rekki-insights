@@ -447,10 +447,11 @@ export default function SuggestedOrdersPage() {
         (sum, line) => sum + (line.unitPrice === null ? 0 : line.unitPrice * line.orderQty),
         0
       );
+      const created = new Date();
       const draft: PurchaseOrder = {
-        id: `PO-${Date.now()}`,
+        id: `PO-${created.getTime()}`,
         supplier,
-        createdAt: new Date().toISOString(),
+        createdAt: created.toISOString(),
         status: "Draft",
         lines,
         estimatedTotal,

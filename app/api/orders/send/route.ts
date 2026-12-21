@@ -173,9 +173,8 @@ export async function POST(request: Request) {
     const order = body.order as PurchaseOrder;
     const settings = (body.settings ?? {}) as Partial<OrganisationSettings>;
     const suppliedEmail = String(body.supplierEmail || "").trim();
-    const testMode = body.testMode === true;
-    if (testMode && (!user.email || user.email.toLowerCase() !== 'stucottam@gmail.com')) {
-      return NextResponse.json({ error: 'Test sending is restricted to the authorised test inbox.' }, { status: 403 });
+    if (body.testMode !== undefined && body.testMode !== false) {
+      return NextResponse.json({ error: "Unsupported send mode." }, { status: 403 });
     }
 
     const { data: organisation } = await serviceSupabase
@@ -225,11 +224,11 @@ export async function POST(request: Request) {
 
     const supplier = suppliers?.find((row) => row.name.toLowerCase() === order.supplier.toLowerCase());
     const registeredEmail = String(supplier?.email || "").trim().toLowerCase();
-    if (!testMode && !organisationAdmin && siteRole !== "manager" &&
+    if (!organisationAdmin && siteRole !== "manager" &&
         (!registeredEmail || [suppliedEmail, order.supplierEmail, order.sentTo].some(value => value && String(value).trim().toLowerCase() !== registeredEmail))) {
       return NextResponse.json({ error: "Ask a manager to confirm the supplier email address before sending." }, { status: 403 });
     }
-    const to = testMode ? 'stucottam@gmail.com' : suppliedEmail || supplier?.email || order.supplierEmail || order.sentTo || "";
+    const to = suppliedEmail || supplier?.email || order.supplierEmail || order.sentTo || "";
     if (!to) {
       return NextResponse.json({
         error: config.spanish
@@ -239,7 +238,7 @@ export async function POST(request: Request) {
       }, { status: 400 });
     }
 
-    if (!testMode && (organisationAdmin || siteRole === "manager") && supplier?.id && suppliedEmail && suppliedEmail !== supplier.email) {
+    if ((organisationAdmin || siteRole === "manager") && supplier?.id && suppliedEmail && suppliedEmail !== supplier.email) {
       const { error } = await serviceSupabase
         .from("suppliers")
         .update({ email: suppliedEmail, order_method: "Email", updated_at: new Date().toISOString() })
@@ -248,7 +247,7 @@ export async function POST(request: Request) {
       if (error) throw error;
     }
 
-    const cc = testMode || (!organisationAdmin && siteRole !== "manager") ? [] : settings.sendInternalCopy === false
+    const cc = (!organisationAdmin && siteRole !== "manager") ? [] : settings.sendInternalCopy === false
       ? []
       : Array.isArray(settings.internalOrderEmails)
         ? settings.internalOrderEmails.map((value) => String(value).trim()).filter(Boolean)
@@ -269,19 +268,18 @@ export async function POST(request: Request) {
       to: [to],
       cc: cc.length ? cc : undefined,
       replyTo: cc[0] || undefined,
-      subject: testMode ? `[TEST ORDER - DO NOT FULFIL] Purchase Order ${order.id} - ${organisationName}` : config.spanish
+      subject: config.spanish
         ? `Orden de compra ${order.id} - ${organisationName}`
         : `Purchase Order ${order.id} - ${organisationName}`,
-      html: testMode ? `<div style="padding:16px;background:#fff3cd;color:#713f12;font-weight:bold">TEST ORDER - DO NOT FULFIL. No goods should be dispatched.</div>` + orderHtml(order, organisationName, config) : orderHtml(order, organisationName, config),
+      html: orderHtml(order, organisationName, config),
       attachments,
-    }, testMode ? undefined : { idempotencyKey: `purchase-order/${idempotencyKey}` });
+    }, { idempotencyKey: `purchase-order/${idempotencyKey}` });
 
     if (error) throw new Error(error.message || "Resend could not send the purchase order.");
     if (!data?.id) throw new Error("Email acceptance could not be confirmed. Check delivery before retrying.");
 
     return NextResponse.json({
       sent: true,
-      testMode,
       messageId: data.id,
       sentTo: to,
       copiedTo: cc,
