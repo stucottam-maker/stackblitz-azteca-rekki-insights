@@ -38,20 +38,28 @@ jobs:
           python3 scripts/android-release/test_environment.py -v
           [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] && (( 10#$VERSION_CODE > 102 && 10#$VERSION_CODE <= 2100000000 ))
           python3 scripts/android-release/prepare.py "$RUNNER_TEMP/kommee-release" --kind production --version-code "$VERSION_CODE"
-      - name: Build and verify unsigned production APK
+      - name: Build and verify unsigned production APK and App Bundle
         run: |
           cd "$RUNNER_TEMP/kommee-release/android"
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease bundleRelease
           cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/Kommee-Production-unsigned.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/Kommee-Production-unsigned.aab"
           cd "$GITHUB_WORKSPACE"
           python3 scripts/android-release/verify.py "$RUNNER_TEMP/Kommee-Production-unsigned.apk" --kind production
+          python3 scripts/android-release/verify.py "$RUNNER_TEMP/Kommee-Production-unsigned.aab" --kind production
       - uses: actions/upload-artifact@v4
         with:
           name: kommee-production-unsigned
           path: ${{ runner.temp }}/Kommee-Production-unsigned.apk
           if-no-files-found: error
           retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kommee-production-unsigned-bundle
+          path: ${{ runner.temp }}/Kommee-Production-unsigned.aab
+          if-no-files-found: error
+          retention-days: 7
   sign:
     if: github.event_name == 'workflow_dispatch'
     # Configure required approvers and a trusted-branch restriction on this GitHub
