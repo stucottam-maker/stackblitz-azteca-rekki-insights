@@ -1,6 +1,9 @@
 name: Android Debug APK
 
 on:
+  push:
+    branches:
+      - fix/android-production-test-isolation-2026-12-28
   workflow_dispatch:
     inputs:
       preview_url:
@@ -43,7 +46,7 @@ jobs:
 
       - name: Select isolated Kommee preview for manual test build
         env:
-          KOMMEE_PREVIEW_URL: ${{ inputs.preview_url }}
+          KOMMEE_PREVIEW_URL: ${{ github.event_name == 'push' && 'https://stackblitz-azteca-rekki-insights-2f3t1likr.vercel.app' || inputs.preview_url }}
         run: python3 scripts/android-release/environment.py capacitor.config.json --kind test --preview-url "$KOMMEE_PREVIEW_URL"
 
       - name: Generate Android project
@@ -214,7 +217,7 @@ jobs:
 
       - name: Set independent test version
         env:
-          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_CODE: ${{ inputs.version_code || '103' }}
         run: |
           python3 - <<'PYCODE'
           import os, re

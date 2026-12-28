@@ -1,5 +1,8 @@
 name: Kommee production Android signing (no deployment)
 on:
+  push:
+    branches:
+      - fix/android-production-test-isolation-2026-12-28
   workflow_dispatch:
     inputs:
       version_code:
@@ -29,7 +32,7 @@ jobs:
           java-version: '21'
       - name: Run isolation tests and prepare production only
         env:
-          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_CODE: ${{ inputs.version_code || '103' }}
         run: |
           python3 -m pip install PyYAML==6.0.3
           python3 scripts/android-release/test_environment.py -v
@@ -50,6 +53,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   sign:
+    if: github.event_name == 'workflow_dispatch'
     # Configure required approvers and a trusted-branch restriction on this GitHub
     # environment BEFORE supplying any original signing credentials.
     environment: android-production-signing
