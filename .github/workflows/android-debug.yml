@@ -4,30 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       preview_url:
-        description: 'Optional isolated HTTPS Vercel preview URL for test APK (never production)'
-        required: false
+        description: 'Exact approved Kommee Test preview (no production fallback)'
+        required: true
         type: string
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "capacitor.config.json"
-      - "capacitor-shell/**"
-      - "public/native-camera-bridge.js"
-      - "scripts/android-widget-patch.py"
-      - ".github/workflows/android-debug.yml"
-  push:
-    branches:
-      - main
-    paths:
-      - "capacitor.config.json"
-      - "capacitor-shell/**"
-      - "public/native-camera-bridge.js"
-      - "scripts/android-widget-patch.py"
-      - ".github/workflows/android-debug.yml"
+      version_code:
+        description: 'Independent test version code'
+        default: '103'
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-android-debug:
@@ -49,28 +36,15 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Capacitor tooling
-        run: npm install --no-save --ignore-scripts @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/camera@8 @capacitor/filesystem@8
+      - name: Install locked Capacitor tooling
+        run: |
+          cp scripts/android-release/package.json scripts/android-release/package-lock.json .
+          npm ci --ignore-scripts
 
       - name: Select isolated Kommee preview for manual test build
-        if: github.event_name == 'workflow_dispatch' && inputs.preview_url != ''
         env:
           KOMMEE_PREVIEW_URL: ${{ inputs.preview_url }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          from urllib.parse import urlparse
-          from pathlib import Path
-          url = os.environ["KOMMEE_PREVIEW_URL"].rstrip("/")
-          parsed = urlparse(url)
-          if parsed.scheme != "https" or parsed.port or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in ("", "/") or not parsed.hostname or not parsed.hostname.endswith(".vercel.app"):
-              raise SystemExit("Only isolated HTTPS *.vercel.app deployment origins are allowed")
-          config_path = Path("capacitor.config.json")
-          config = json.loads(config_path.read_text())
-          config["server"]["url"] = url
-          config_path.write_text(json.dumps(config, indent=2) + chr(10))
-          print("Using isolated Vercel preview origin for Android test build")
-          PY
+        run: python3 scripts/android-release/environment.py capacitor.config.json --kind test --preview-url "$KOMMEE_PREVIEW_URL"
 
       - name: Generate Android project
         run: npx cap add android
@@ -83,17 +57,19 @@ jobs:
           set -euo pipefail
           python - <<'PY'
           from pathlib import Path
-          import re
+          import re, json
+          app_name = json.loads(Path("capacitor.config.json").read_text())["appName"]
+          assert app_name in ("Kommee", "Kommee Test")
           root = Path("android/app/src/main/res")
           for path in root.glob("values*/strings.xml"):
               contents = path.read_text()
-              contents, count = re.subn(r'(<string name="app_name">).*?(</string>)', r'\g<1>Kommee\g<2>', contents)
+              contents, count = re.subn(r'(<string name="app_name">).*?(</string>)', lambda m: m.group(1)+app_name+m.group(2), contents)
               if count == 0:
-                  contents = contents.replace("</resources>", '    <string name="app_name">Kommee</string>\n</resources>')
+                  contents = contents.replace("</resources>", f'    <string name="app_name">{app_name}</string>\n</resources>')
               path.write_text(contents)
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           contents = manifest.read_text()
-          contents = re.sub(r'android:label="[^"]*"', 'android:label="Kommee"', contents, count=1)
+          contents = re.sub(r'android:label="[^"]*"', f'android:label="{app_name}"', contents, count=1)
           manifest.write_text(contents)
           print("Kommee Android display name enforced")
           PY
@@ -236,37 +212,40 @@ jobs:
       - name: Add Kommee Android home widgets
         run: python scripts/android-widget-patch.py
 
-      - name: Build debug APK
+      - name: Set independent test version
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          python3 - <<'PYCODE'
+          import os, re
+          from pathlib import Path
+          code = os.environ["VERSION_CODE"]
+          assert code.isdecimal() and 1 <= int(code) <= 2100000000
+          path = Path("android/app/build.gradle")
+          text, count = re.subn(r"(?m)^([ \t]*versionCode[ \t]+)\d+[ \t]*$", lambda m: m.group(1) + code, path.read_text(), count=1)
+          assert count == 1
+          path.write_text(text)
+          PYCODE
+
+      - name: Build isolated test APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Kommee-Test.apk
 
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Kommee-debug.apk
+      - name: Verify isolated test build
+        run: |
+          python3 scripts/android-release/verify.py Kommee-Test.apk --kind test
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose Kommee-Test.apk
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          "$AAPT" dump badging Kommee-Test.apk | grep -F "package: name='uk.co.kommee.app.preview'"
 
-      - name: Upload APK artifact
+      - name: Upload test APK (no deployment or rolling release)
         uses: actions/upload-artifact@v4
         with:
-          name: kommee-android-debug
-          path: Kommee-debug.apk
+          name: kommee-test-apk
+          path: Kommee-Test.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Publish rolling Android test release
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          NOTES="Kommee Android test build with forest-green launcher/splash, native invoice capture and three home-screen widgets: Quick Actions, Kitchen Today and Manager Overview. Widgets deep-link into the app and refresh their locally cached workspace metrics whenever Kommee is opened. Internal testing only; not the Google Play production build."
-          if gh release view android-debug-latest >/dev/null 2>&1; then
-            gh release upload android-debug-latest Kommee-debug.apk --clobber
-            gh release edit android-debug-latest \
-              --title "Kommee Android Test" \
-              --notes "$NOTES"
-          else
-            gh release create android-debug-latest Kommee-debug.apk \
-              --title "Kommee Android Test" \
-              --notes "$NOTES" \
-              --prerelease
-          fi
