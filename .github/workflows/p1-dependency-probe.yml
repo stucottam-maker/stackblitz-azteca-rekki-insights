@@ -1,0 +1,67 @@
+name: P1 targeted dependency remediation (no deployment)
+on:
+  push:
+    branches: ['internal-p1-deps-2026-12-30']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      VERCEL_ENV: preview
+      NEXT_PUBLIC_SUPABASE_URL: https://zfkzpqqyzjizjxijmpde.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: mock-build-only-not-a-key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify React email renderer is not required by application
+        run: |
+          if git grep -n -E '@react-email/|react[[:space:]]*:' -- app src components lib pages; then
+            echo 'Review React email usage before removing optional dependency.'
+            exit 1
+          fi
+          git grep -n -E 'emails[.]send\(' -- app || true
+      - name: Resolve only the scoped dependency patch and remove unused renderer
+        run: |
+          npm view minimatch@11.0.25 version
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm exec --yes --package=pnpm@10.28.2 -- pnpm install --lockfile-only --ignore-scripts
+          node -e "const l=require('./package-lock.json'); if(Object.keys(l.packages).some(k=>k.endsWith('/@react-email/render')||k.endsWith('/domutils')))throw Error('Unexpected parser dependency'); console.log('Optional renderer and parser absent')"
+      - name: Preserve exact lockfile bytes for review
+        run: |
+          python3 - <<'PY'
+          import pathlib,hashlib,base64,gzip
+          for name in ['package.json','package-lock.json','pnpm-lock.yaml']:
+              raw=pathlib.Path(name).read_bytes()
+              enc=base64.b64encode(gzip.compress(raw,mtime=0)).decode()
+              print('LOCKFILE_BEGIN',name,hashlib.sha256(raw).hexdigest(),len(raw))
+              for i in range(0,len(enc),4000): print('LOCKFILE_PART',name,enc[i:i+4000])
+              print('LOCKFILE_END',name)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p1-dependency-locks
+          path: |
+            package.json
+            package-lock.json
+            pnpm-lock.yaml
+          retention-days: 3
+          if-no-files-found: error
+      - name: Install exact lock and check all advisories
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --audit-level=moderate
+          npm exec --yes --package=pnpm@10.28.2 -- pnpm audit --audit-level moderate
+      - name: All local regressions
+        run: node --test scripts/test*.mjs
+      - name: Lint and build without customer credentials
+        run: |
+          npm run lint
+          npm run build
