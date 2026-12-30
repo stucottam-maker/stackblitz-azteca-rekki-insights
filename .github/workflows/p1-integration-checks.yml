@@ -46,4 +46,7 @@ jobs:
         run: npm run build
       - name: Dependency audit
         if: always()
-        run: npm audit --audit-level=high
+        run: |
+          npm audit --audit-level=moderate
+          npm exec --yes --package=pnpm@10.28.2 -- pnpm install --lockfile-only --frozen-lockfile --ignore-scripts
+          npm exec --yes --package=pnpm@10.28.2 -- pnpm audit --audit-level moderate
