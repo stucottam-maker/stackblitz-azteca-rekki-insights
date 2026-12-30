@@ -33,6 +33,7 @@ jobs:
           npm view minimatch@11.0.25 version
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm exec --yes --package=pnpm@10.28.2 -- pnpm install --lockfile-only --ignore-scripts
+          if grep -q 'domutils@' pnpm-lock.yaml; then echo 'Optional peer remains in pnpm lock'; exit 1; fi
           node -e "const l=require('./package-lock.json'); if(Object.keys(l.packages).some(k=>k.endsWith('/@react-email/render')||k.endsWith('/domutils')))throw Error('Unexpected parser dependency'); console.log('Optional renderer and parser absent')"
       - name: Preserve exact lockfile bytes for review
         run: |
