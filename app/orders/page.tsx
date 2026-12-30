@@ -616,7 +616,7 @@ export default function OrdersPage() {
       }
       acceptedByProvider = true;
       await markSent(order, payload.sentTo, payload.copiedTo, payload.messageId);
-      setMessage(`${order.id} accepted by the email provider for ${payload.sentTo}. Delivery is not yet confirmed.`);
+      setMessage(`${order.id} accepted by the email provider for ${payload.sentTo}. Delivery is not yet confirmed.${payload.supplierEmailSaved === false ? " The supplier address was not saved; check the supplier profile before the next order." : ""}`);
     } catch (error: any) {
       setMessage(acceptedByProvider
         ? "Email accepted, but saving the order status failed. Do not resend until delivery has been checked."

@@ -10,7 +10,8 @@ import {
   type HistoricalStockItem,
 } from "../data/stockHistory";
 import { supabase } from "./supabase";
-import { readWorkspaceStates } from "./workspaceState";
+import { readWorkspaceStatesWithIdentity } from "./workspaceState";
+import { usesAztecaLegacyCatalogue } from "./workspaceCatalogues";
 
 const INSIGHT_KEYS = [
   "ingredientPrices",
@@ -22,12 +23,7 @@ const INSIGHT_KEYS = [
   "recipeCostSummaries",
   "salesThisPeriod",
   "theoreticalFoodCostPercent",
-  "organisationSettings",
 ] as const;
-
-type OrganisationSettings = {
-  name?: string;
-};
 
 type WorkspaceStockItem = {
   name?: string;
@@ -329,8 +325,8 @@ async function loadRelationalInvoices(): Promise<ApprovedInvoice[]> {
 }
 
 export async function loadInsightWorkspaceData() {
-  const [state, relationalInvoices] = await Promise.all([
-    readWorkspaceStates(INSIGHT_KEYS),
+  const [{ identity, state }, relationalInvoices] = await Promise.all([
+    readWorkspaceStatesWithIdentity(INSIGHT_KEYS),
     loadRelationalInvoices(),
   ]);
 
@@ -339,8 +335,7 @@ export async function loadInsightWorkspaceData() {
     | ApprovedInvoice
     | null;
   const stockHistory = (state.get("stockTakeHistory") ?? []) as StockTake[];
-  const organisationSettings = (state.get("organisationSettings") ?? {}) as OrganisationSettings;
-  const isAztecaWorkspace = /azteca/i.test(organisationSettings.name ?? "");
+  const isAztecaWorkspace = usesAztecaLegacyCatalogue(identity?.organisationId);
 
   const sales = Number(state.get("salesThisPeriod"));
   const theoretical = Number(state.get("theoreticalFoodCostPercent"));

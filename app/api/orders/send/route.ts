@@ -86,7 +86,7 @@ function buildSimplePurchaseOrderPdf(
         order.notes ? `Notes: ${order.notes}` : "",
       ];
 
-  const content = rawLines
+  const lines = rawLines
     .filter((line) => line !== undefined)
     .flatMap((line) => {
       const text = String(line);
@@ -94,18 +94,27 @@ function buildSimplePurchaseOrderPdf(
       const pieces: string[] = [];
       for (let i = 0; i < text.length; i += 88) pieces.push(text.slice(i, i + 88));
       return pieces;
-    })
-    .slice(0, 55)
-    .map((line, index) => `BT /F1 ${index === 0 ? 13 : 9} Tf 50 ${790 - index * 13} Td (${pdfEscape(line)}) Tj ET`)
-    .join("\n");
+    });
 
+  // Never silently omit order lines or the total from a supplier attachment.
+  // Page and stream objects are allocated in pairs after the shared font.
+  const linesPerPage = 55;
+  const pageCount = Math.ceil(lines.length / linesPerPage);
+  const pageIds = Array.from({ length: pageCount }, (_, index) => 4 + index * 2);
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-    `<< /Length ${Buffer.byteLength(content, "utf8")} >>\nstream\n${content}\nendstream`,
+    `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageCount} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
   ];
+  pageIds.forEach((pageId, pageIndex) => {
+    const content = lines.slice(pageIndex * linesPerPage, (pageIndex + 1) * linesPerPage)
+      .map((line, index) => `BT /F1 ${pageIndex === 0 && index === 0 ? 13 : 9} Tf 50 ${790 - index * 13} Td (${pdfEscape(line)}) Tj ET`)
+      .join("\n");
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageId + 1} 0 R >>`,
+      `<< /Length ${Buffer.byteLength(content, "utf8")} >>\nstream\n${content}\nendstream`,
+    );
+  });
 
   let pdf = "%PDF-1.4\n";
   const offsets = [0];
@@ -238,15 +247,6 @@ export async function POST(request: Request) {
       }, { status: 400 });
     }
 
-    if ((organisationAdmin || siteRole === "manager") && supplier?.id && suppliedEmail && suppliedEmail !== supplier.email) {
-      const { error } = await serviceSupabase
-        .from("suppliers")
-        .update({ email: suppliedEmail, order_method: "Email", updated_at: new Date().toISOString() })
-        .eq("id", supplier.id)
-        .eq("organisation_id", organisationId);
-      if (error) throw error;
-    }
-
     const cc = (!organisationAdmin && siteRole !== "manager") ? [] : settings.sendInternalCopy === false
       ? []
       : Array.isArray(settings.internalOrderEmails)
@@ -278,11 +278,35 @@ export async function POST(request: Request) {
     if (error) throw new Error(error.message || "Resend could not send the purchase order.");
     if (!data?.id) throw new Error("Email acceptance could not be confirmed. Check delivery before retrying.");
 
+    // Do not replace a registered address if the provider rejected this send.
+    // Once accepted, a supplier profile write failure must not report the
+    // order as unsent. Compare with the original address to avoid overwriting
+    // a concurrent change by another manager.
+    let supplierEmailSaved: boolean | undefined;
+    if ((organisationAdmin || siteRole === "manager") && supplier?.id && suppliedEmail && suppliedEmail !== supplier.email) {
+      try {
+        const update = serviceSupabase
+          .from("suppliers")
+          .update({ email: suppliedEmail, order_method: "Email", updated_at: new Date().toISOString() })
+          .eq("id", supplier.id)
+          .eq("organisation_id", organisationId);
+        const { data: saved, error: saveError } = await (supplier.email == null
+          ? update.is("email", null)
+          : update.eq("email", supplier.email)).select("id").maybeSingle();
+        supplierEmailSaved = !saveError && Boolean(saved?.id);
+        if (!supplierEmailSaved) console.warn("Purchase order accepted; supplier address not saved.");
+      } catch {
+        supplierEmailSaved = false;
+        console.warn("Purchase order accepted; supplier address not saved.");
+      }
+    }
+
     return NextResponse.json({
       sent: true,
       messageId: data.id,
       sentTo: to,
       copiedTo: cc,
+      supplierEmailSaved,
       siteId,
       currency: config.currency,
       locale: config.locale,
