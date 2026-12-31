@@ -3,10 +3,18 @@ import { serviceSupabase } from "../../../lib/serverAuth";
 import { accessExpiry } from "../../../lib/subscription";
 
 export async function POST(request: Request) {
-  const key = process.env.STRIPE_SECRET_KEY;
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  const prices = new Set(process.env.STRIPE_PRICE_IDS?.split(",").map(id => id.trim()).filter(Boolean));
   const live = process.env.VERCEL_ENV === "production";
+  const key = live ? process.env.STRIPE_SECRET_KEY : process.env.STRIPE_TEST_SECRET_KEY ?? process.env.STRIPE_SECRET_KEY;
+  const secret = live ? process.env.STRIPE_WEBHOOK_SECRET : process.env.STRIPE_TEST_WEBHOOK_SECRET ?? process.env.STRIPE_WEBHOOK_SECRET;
+  const testPrices = live ? [] : [
+    process.env.STRIPE_TEST_PRICE_STARTER,
+    process.env.STRIPE_TEST_PRICE_PROFESSIONAL,
+    process.env.STRIPE_TEST_PRICE_GROUP,
+  ];
+  const prices = new Set<string>();
+  for (const id of [...(process.env.STRIPE_PRICE_IDS?.split(",") ?? []), ...testPrices]) {
+    if (id?.trim().startsWith("price_")) prices.add(id.trim());
+  }
   if (!key?.startsWith(live ? "sk_live_" : "sk_test_") || !secret || !prices.size)
     return new Response(null, { status: 503 });
 
@@ -19,7 +27,14 @@ export async function POST(request: Request) {
   }
   if (event.livemode !== live || event.account) return new Response(null, { status: 400 });
   const object = event.data.object;
-  if (object.object !== "subscription") return new Response(null, { status: 204 });
+  // Payment retries may arrive before a subscription update. Never infer
+  // eligibility from an invoice alone, reconcile against current subscriptions.
+  const invoiceEvent = event.type === "invoice.paid" || event.type === "invoice.payment_failed"
+    || event.type === "invoice.payment_succeeded";
+  if (object.object !== "subscription" && !(invoiceEvent && object.object === "invoice")) {
+    return new Response(null, { status: 204 });
+  }
+  if (!object.customer) return new Response(null, { status: 204 });
   const customer = typeof object.customer === "string" ? object.customer : object.customer.id;
   // Only operator-verified links can confer access. Never trust email or checkout metadata.
   const { data: link, error } = await serviceSupabase.from("billing_access")
@@ -28,8 +43,13 @@ export async function POST(request: Request) {
 
   // Re-read current state even on retries or out-of-order cancellation events.
   let until = 0;
-  for await (const subscription of stripe.subscriptions.list({ customer, status: "all", limit: 100 })) {
-    until = Math.max(until, accessExpiry(subscription, prices));
+  try {
+    for await (const subscription of stripe.subscriptions.list({ customer, status: "all", limit: 100 })) {
+      if (subscription.items.has_more) return new Response(null, { status: 503 });
+      until = Math.max(until, accessExpiry(subscription, prices));
+    }
+  } catch {
+    return new Response(null, { status: 503 });
   }
   const { data, error: conflict } = await serviceSupabase.from("billing_access")
     .update({ valid_until: new Date(until * 1000).toISOString(), revision: link.revision + 1 })

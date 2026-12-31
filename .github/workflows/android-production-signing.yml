@@ -1,0 +1,106 @@
+name: Kommee production Android signing (no deployment)
+on:
+  push:
+    branches:
+      - fix/android-production-test-isolation-2026-12-28
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Version code verified higher than every existing Play upload'
+        required: true
+        type: string
+      cert_sha256:
+        description: 'SHA-256 of the original registered upload/signing certificate'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run isolation tests and prepare production only
+        env:
+          VERSION_CODE: ${{ inputs.version_code || '104' }}
+        run: |
+          python3 -m pip install PyYAML==6.0.3
+          python3 scripts/android-release/test_environment.py -v
+          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] && (( 10#$VERSION_CODE > 103 && 10#$VERSION_CODE <= 2100000000 ))
+          python3 scripts/android-release/prepare.py "$RUNNER_TEMP/kommee-release" --kind production --version-code "$VERSION_CODE"
+      - name: Build and verify unsigned production APK and App Bundle
+        run: |
+          cd "$RUNNER_TEMP/kommee-release/android"
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/Kommee-Production-unsigned.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/Kommee-Production-unsigned.aab"
+          cd "$GITHUB_WORKSPACE"
+          python3 scripts/android-release/verify.py "$RUNNER_TEMP/Kommee-Production-unsigned.apk" --kind production
+          python3 scripts/android-release/verify.py "$RUNNER_TEMP/Kommee-Production-unsigned.aab" --kind production
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kommee-production-unsigned
+          path: ${{ runner.temp }}/Kommee-Production-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kommee-production-unsigned-bundle
+          path: ${{ runner.temp }}/Kommee-Production-unsigned.aab
+          if-no-files-found: error
+          retention-days: 7
+  sign:
+    if: github.event_name == 'workflow_dispatch'
+    # Configure required approvers and a trusted-branch restriction on this GitHub
+    # environment BEFORE supplying any original signing credentials.
+    environment: android-production-signing
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        with:
+          name: kommee-production-unsigned
+          path: ${{ runner.temp }}/unsigned
+      - name: Sign with original protected key and verify
+        env:
+          KOMMEE_KEYSTORE_BASE64: ${{ secrets.KOMMEE_KEYSTORE_BASE64 }}
+          KOMMEE_KEYSTORE_PASSWORD: ${{ secrets.KOMMEE_KEYSTORE_PASSWORD }}
+          KOMMEE_KEY_PASSWORD: ${{ secrets.KOMMEE_KEY_PASSWORD }}
+          KOMMEE_KEY_ALIAS: ${{ secrets.KOMMEE_KEY_ALIAS }}
+          CERT_SHA256: ${{ inputs.cert_sha256 }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          test -n "$KOMMEE_KEYSTORE_BASE64"
+          test -n "$KOMMEE_KEY_ALIAS"
+          umask 077
+          KEYSTORE=$(mktemp "$RUNNER_TEMP/kommee-key.XXXXXXXX")
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$KOMMEE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          unset KOMMEE_KEYSTORE_BASE64
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          python3 scripts/android-release/sign.py "$RUNNER_TEMP/unsigned/Kommee-Production-unsigned.apk" "$RUNNER_TEMP/Kommee-Production.apk" --apksigner "$APKSIGNER" --aapt "$AAPT" --keystore "$KEYSTORE" --alias "$KOMMEE_KEY_ALIAS" --cert-sha256 "$CERT_SHA256" --version-code "$VERSION_CODE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kommee-production-signed
+          path: ${{ runner.temp }}/Kommee-Production.apk
+          if-no-files-found: error
+          retention-days: 7

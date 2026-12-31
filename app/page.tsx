@@ -24,9 +24,16 @@ const actionTiles = [
 export default function DashboardPage() {
   const { activeWorkspace, availableWorkspaces, switchWorkspace, switching } = useWorkspace();
   const [data, setData] = useState<Input | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    loadInsightWorkspaceData().then(setData).catch(() => undefined);
+    let mounted = true;
+    loadInsightWorkspaceData().then(value => {
+      if (mounted) setData(value);
+    }).catch(() => {
+      if (mounted) setLoadFailed(true);
+    });
+    return () => { mounted = false; };
   }, []);
 
   const result = useMemo(() => (data ? generateInsights(data) : null), [data]);
@@ -79,11 +86,17 @@ export default function DashboardPage() {
 
   return (
     <div className="page metro-tile-page kommee-dashboard">
+      {loadFailed && <div role="alert" style={{position:"relative", zIndex:2, padding:12, background:"white", color:"#073f35"}}>
+        Could not load this restaurant’s figures. <button type="button" onClick={() => window.location.reload()}>Retry</button>
+      </div>}
       <div className="metro-desktop-dashboard home-control-room">
         <Link href="/compliance" className="kommee-compliance-banner mb-4 flex items-center justify-between gap-4 rounded-2xl px-6 py-5 shadow-sm"><span><strong className="text-lg">✓ Compliance</strong><span className="mt-1 block text-sm">Food safety checks, records and daily logs</span></span><span aria-hidden="true" className="text-2xl">›</span></Link>
         <header className="metro-desktop-heading">
           <div><p>YOUR KITCHEN, AT A GLANCE</p><h1>Good to see you, Chef.</h1><span>Less admin. More cooking.</span></div>
-          <Link href="/reports">Open full reports →</Link>
+          <div style={{display:"flex", flexWrap:"wrap", gap:12}}>
+            <Link href="/people">People &amp; Rotas</Link>
+            <Link href="/reports">Open full reports →</Link>
+          </div>
         </header>
       <section className="metro-desktop-stats" aria-label="Kitchen performance summary">
           <DesktopKpi label="Spend this month" value={spend} note="Approved invoices" />
@@ -140,10 +153,10 @@ export default function DashboardPage() {
         <header style={{background:"linear-gradient(125deg,#003e32 0%,#064d3e 62%,#0b5844 100%)",color:"#fff",padding:"25px 22px 62px",position:"relative",overflow:"hidden",minHeight:270}}>
           <div aria-hidden="true" style={{position:"absolute",right:20,top:112,width:112,height:112,borderRadius:"50%",backgroundImage:"url(https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=400&q=85)",backgroundSize:"cover",backgroundPosition:"center",boxShadow:"0 0 0 5px rgba(255,255,255,.16)",opacity:1}} />
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:45,position:"relative",zIndex:1}}>
-            <div style={{display:"flex",alignItems:"center",gap:9}}>
+            <Link href="/?app=1" aria-label="Kommee dashboard" style={{display:"flex",alignItems:"center",gap:9,color:"inherit",textDecoration:"none"}}>
               <KitchenLogo size={37} />
               <strong style={{fontSize:29,letterSpacing:"-1.1px",lineHeight:1,color:"#fff"}}>Kommee</strong>
-            </div>
+            </Link>
             
           </div>
           <div style={{position:"relative",zIndex:1}}>
@@ -186,6 +199,9 @@ export default function DashboardPage() {
               <KommeeHomeIcon name="calculator" /><span>Menu Costing</span>
             </Link>
           </section>
+          <Link href="/people" className="panel" style={{display:"block", marginTop:16, padding:18, color:"inherit", textDecoration:"none"}}>
+            <strong>People &amp; Rotas →</strong>
+          </Link>
           <section aria-label="Compliance shortcuts" style={{marginTop:20,background:"#fff",borderRadius:22,padding:"18px 18px 8px",boxShadow:"0 4px 15px rgba(17,50,39,.04)"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:12}}><h2 style={{fontSize:17,fontWeight:750,margin:0,color:"#173d32"}}>Today&apos;s compliance</h2><Link href="/compliance" style={{color:"#087e60",fontWeight:650,fontSize:13}}>View all →</Link></div>
             <Link href="/compliance" style={{display:"flex",alignItems:"center",gap:10,padding:"13px 0",borderTop:"1px solid #edf0eb",color:"#173d32",textDecoration:"none",fontWeight:550,fontSize:14}}><span style={{color:"#15936e",fontSize:18}}>○</span><span style={{flex:1}}>Fridge & freezer temperatures</span><span aria-hidden="true">›</span></Link>

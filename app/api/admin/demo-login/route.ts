@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
-import { serviceSupabase } from "../../../lib/serverAuth";
+import { requireSubscription, serviceSupabase } from "../../../lib/serverAuth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,18 +37,47 @@ async function verifyPlatformOwner(request: Request) {
 }
 
 async function existingDemoAccount() {
-  const { data, error } = await serviceSupabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (error) throw error;
-  return data.users.find((user) => user.email?.toLowerCase() === DEMO_EMAIL) ?? null;
+  // Avoid treating an existing reviewer beyond the first page as a new user.
+  for (let page = 1; page <= 100; page++) {
+    const { data, error } = await serviceSupabase.auth.admin.listUsers({ page, perPage: 100 });
+    if (error) throw error;
+    const account = data.users.find(user => user.email?.toLowerCase() === DEMO_EMAIL);
+    if (account) return account;
+    if (!data.users.length || !data.nextPage) return null;
+  }
+  throw new Error("Reviewer lookup incomplete");
+}
+
+async function demoAccessReady() {
+  const account = await existingDemoAccount();
+  if (!account) return { ready: false };
+  if (!account.app_metadata?.kommee_demo || !account.email_confirmed_at ||
+      (account.banned_until && Date.parse(account.banned_until) > Date.now())) {
+    return { ready: false, error: "Check the reviewer's account status before submission." };
+  }
+  const [organisations, sites, kitchen] = await Promise.all([
+    serviceSupabase.from("organisation_members").select("organisation_id,role").eq("user_id", account.id).limit(2),
+    serviceSupabase.from("site_memberships").select("site_id,role").eq("user_id", account.id).limit(2),
+    serviceSupabase.from("sites").select("id,name").eq("organisation_id", DEMO_ORG).eq("id", DEMO_SITE).maybeSingle(),
+  ]);
+  if (organisations.error || sites.error || kitchen.error) throw new Error("Review workspace unavailable");
+  if (organisations.data?.length !== 1 || organisations.data[0].organisation_id !== DEMO_ORG ||
+      organisations.data[0].role !== "member" || sites.data?.length !== 1 ||
+      sites.data[0].site_id !== DEMO_SITE || sites.data[0].role !== "member" ||
+      kitchen.data?.name !== "Demo Kitchen") {
+    return { ready: false, error: "Check reviewer isolation and demo site access." };
+  }
+  await requireSubscription(DEMO_ORG);
+  return { ready: true };
 }
 
 export async function GET(request: Request) {
   try {
     if (!await verifyPlatformOwner(request)) return respond({ error: "Not authorised." }, 403);
-    const account = await existingDemoAccount();
-    return respond({ ready: Boolean(account), email: DEMO_EMAIL, site: "Demo Kitchen" });
+    const result = await demoAccessReady();
+    return respond({ ...result, email: DEMO_EMAIL, site: "Demo Kitchen" }, result.error ? 409 : 200);
   } catch {
-    return respond({ error: "Could not check the demo account." }, 500);
+    return respond({ error: "Check demo membership and billing before testing reviewer access." }, 503);
   }
 }
 
@@ -56,6 +85,7 @@ export async function POST(request: Request) {
   try {
     if (!await verifyPlatformOwner(request)) return respond({ error: "Not authorised." }, 403);
 
+    await requireSubscription(DEMO_ORG);
     const existing = await existingDemoAccount();
     if (existing) {
       return respond({ error: "A demo login already exists. For security, passwords cannot be retrieved. Use password recovery or create a new password in Supabase Auth." }, 409);

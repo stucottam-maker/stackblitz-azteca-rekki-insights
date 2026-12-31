@@ -65,6 +65,18 @@ export default function SettingsPage() {
   const [teamMessage, setTeamMessage] = useState("");
   const [teamSites, setTeamSites] = useState<TeamSite[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [reviewerAdmin, setReviewerAdmin] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    authHeaders().then(headers => fetch("/api/admin/demo-login", {
+      headers, cache: "no-store", signal: controller.signal,
+    })).then(response => {
+      if (!controller.signal.aborted) setReviewerAdmin(response.ok || response.status === 409);
+    }).catch(() => {
+      if (!controller.signal.aborted) setReviewerAdmin(false);
+    });
+    return () => controller.abort();
+  }, []);
   const [canManageOwners, setCanManageOwners] = useState(false);
   const [teamBusy, setTeamBusy] = useState("");
   const [invite, setInvite] = useState({
@@ -270,7 +282,7 @@ export default function SettingsPage() {
         <PwaInstallButton className="primary-button pwa-settings-install" />
       </section>
 
-      {canManageOwners && (
+      {reviewerAdmin && (
         <section className="panel" style={{ marginBottom: 16 }}>
           <div className="panel-header">
             <div>
@@ -370,7 +382,7 @@ export default function SettingsPage() {
         </div>
       </form>
 
-      <section className="panel team-management-card">
+      <section id="team" className="panel team-management-card">
         <div className="panel-header">
           <div>
             <p className="panel-kicker">People & access</p>

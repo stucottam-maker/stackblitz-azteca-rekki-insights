@@ -272,12 +272,16 @@ export async function PATCH(request: Request) {
     if (siteAccessError) throw siteAccessError;
     if (siteAccess?.is_staff === false) return supportAccessResponse();
 
-    const { error: memberError } = await serviceSupabase
+    const { data: changed, error: memberError } = await serviceSupabase
       .from("organisation_members")
       .update({ role: organisationRole })
       .eq("organisation_id", organisationId)
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .eq("is_staff", true)
+      .eq("role", current.role)
+      .select("user_id").maybeSingle();
     if (memberError) throw memberError;
+    if (!changed) return NextResponse.json({ error: "Access changed. Refresh the team before editing." }, { status: 409 });
 
     const { error: siteError } = await serviceSupabase.from("site_memberships").upsert({
       site_id: site.id,

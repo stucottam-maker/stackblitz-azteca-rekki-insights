@@ -1,8 +1,9 @@
 name: P1 integration checks (no deployment)
 
 on:
+  workflow_dispatch:
   push:
-    branches: ['dev/play-p1-integration-2026-12-19']
+    branches: ['dev/play-p1-integration-2026-12-19', 'internal-p1-ci-2026-12-30']
 
 permissions:
   contents: read
@@ -30,14 +31,23 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Run focused mocked regressions (no network)
-        run: node --experimental-strip-types --test scripts/test-team-invite.mjs scripts/test-server-workspace.mjs scripts/test-purchase-order.mjs scripts/test-invoice-price-safety.mjs
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run all local regression tests (mock providers)
+        run: node --test scripts/test*.mjs
+      - name: Billing policy regression with disposable PostgreSQL
+        run: |
+          npm ci --prefix scripts/billing-check --ignore-scripts --no-audit --no-fund
+          node scripts/billing-check/check.mjs
+      - name: Android environment isolation tests (no signing)
+        run: python3 -m unittest discover -s scripts/android-release -p test_environment.py -v
       - name: Lint
         run: npm run lint
       - name: Build with synthetic public config, no service keys
         run: npm run build
       - name: Dependency audit
         if: always()
-        run: npm audit --audit-level=high
+        run: |
+          npm audit --audit-level=moderate
+          npm exec --yes --package=pnpm@10.28.2 -- pnpm install --lockfile-only --frozen-lockfile --ignore-scripts
+          npm exec --yes --package=pnpm@10.28.2 -- pnpm audit --audit-level moderate

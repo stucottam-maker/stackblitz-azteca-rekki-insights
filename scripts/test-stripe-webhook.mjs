@@ -8,6 +8,8 @@ import { pathToFileURL } from 'node:url';
 const dir = mkdtempSync(join(process.cwd(), '.stripe-test-'));
 after(() => rmSync(dir, {recursive:true, force:true}));
 const secret = 'whsec_fixture';
+delete process.env.STRIPE_TEST_SECRET_KEY;
+delete process.env.STRIPE_TEST_WEBHOOK_SECRET;
 Object.assign(process.env, {VERCEL_ENV:'preview', STRIPE_SECRET_KEY:'sk_test_fixture', STRIPE_WEBHOOK_SECRET:secret, STRIPE_PRICE_IDS:'price_ok'});
 const route = readFileSync('app/api/webhooks/stripe/route.ts','utf8')
   .replace('from "stripe"', 'from "./mock.mjs"')
@@ -57,4 +59,56 @@ test('stale events use current Stripe data and guard concurrent updates',async()
   assert.equal(state.writes.at(-1)[1].valid_until,new Date(2000000000000).toISOString());
   state.conflict=true;
   assert.equal(await invoke(),503);
+});
+
+test('signed invoice events reconcile renewal, retry, payment failure and cancellation',async()=>{
+  state.linked=true;
+  state.conflict=false;
+  const invoice={object:'invoice',customer:'cus_A'};
+  const reconcile=type=>invoke({type,data:{object:invoice}});
+  const start=1900000000;
+  const fortnight=start+14*86400;
+  const period=fortnight+30*86400;
+  const subscription=(status,end)=>({status,trial_end:fortnight,items:{data:[
+    {current_period_end:end, price:{id:'price_ok',recurring:{}}}
+  ]}});
+  const lastExpiry=()=>Date.parse(state.writes.at(-1)[1].valid_until)/1000;
+  state.subs=[subscription('trialing',period)];
+  assert.equal(await invoke(),204);
+  assert.equal(lastExpiry(),fortnight);
+  state.subs=[subscription('active',period)];
+  for(const event of ['invoice.paid','invoice.paid','invoice.payment_succeeded']){
+    assert.equal(await reconcile(event),204);
+    assert.equal(lastExpiry(),period);
+  }
+  state.subs=[subscription('past_due',period)];
+  assert.equal(await reconcile('invoice.payment_failed'),204);
+  assert.equal(lastExpiry(),0);
+  state.subs=[subscription('active',period+30*86400)];
+  assert.equal(await reconcile('invoice.paid'),204);
+  assert.equal(lastExpiry(),period+30*86400);
+  state.subs=[subscription('canceled',period)];
+  assert.equal(await reconcile('invoice.paid'),204);
+  assert.equal(lastExpiry(),0);
+});
+
+test('partial item lists defer reconciliation without changing access',async()=>{
+  const n=state.writes.length;
+  state.subs=[{status:'active',items:{has_more:true,data:[]}}];
+  assert.equal(await invoke(),503);
+  assert.equal(state.writes.length,n);
+});
+
+test("test webhooks refuse live keys and production refuses test keys",async()=>{
+  const env={...process.env};
+  try {
+    process.env.STRIPE_TEST_SECRET_KEY="sk_live_invalid";
+    assert.equal(await invoke(),503);
+    process.env.VERCEL_ENV="production";
+    process.env.STRIPE_TEST_SECRET_KEY="sk_test_fixture";
+    assert.equal(await invoke(),503);
+  } finally {
+    delete process.env.STRIPE_TEST_SECRET_KEY;
+    Object.assign(process.env,env);
+  }
 });

@@ -512,6 +512,9 @@ table td {
     left: 10px !important;
     right: 10px !important;
     max-height: min(65vh, 550px) !important;
+    max-height: min(65dvh, 550px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
     z-index: 1300 !important;
   }
   body .app-shell-root .chef-sidebar .mobile-header-more {
@@ -639,7 +642,10 @@ table td {
   }
 }
 @media (min-width: 641px) {
-  .mobile-bottom-more { display: none !important; }
+  body .app-shell-root .chef-sidebar .sidebar-nav .mobile-bottom-more,
+  body .app-shell-root .chef-sidebar .mobile-header-more {
+    display: none !important;
+  }
 }
 
 /* V2 workflow polish: ordering, invoices and compliance share one visual system. */
@@ -1126,19 +1132,20 @@ body .sidebar.chef-sidebar{background:linear-gradient(160deg,#214534,#315C46) !i
   body .sidebar.chef-sidebar{background:linear-gradient(160deg,#214534,#315C46) !important;}
 }
 
-/* Kommee home: the mock-up has one hero and one persistent navigation bar. */
-@media (max-width: 1024px) {
+/* Kommee phone home: one hero and one persistent navigation bar. Use the
+   same breakpoint as metro-dashboard.css; tablets retain the complete sidebar. */
+@media (max-width: 640px) {
   .kommee-mobile-home-shell .sidebar.chef-sidebar .brand { display: none !important; }
   .kommee-mobile-home-shell .sidebar.chef-sidebar { background: transparent !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; }
   .kommee-mobile-home-shell .sidebar.chef-sidebar .sidebar-footer { display: none !important; }
   .kommee-mobile-home-shell .main-content-root { padding: 0 !important; margin: 0 !important; }
   .kommee-mobile-home-shell .page.metro-tile-page.kommee-dashboard { padding: 0 !important; margin: 0 !important; max-width: none !important; }
   .kommee-mobile-home-shell .metro-mobile-dashboard.ki-v2-mobile { margin: 0 !important; width: 100% !important; max-width: none !important; }
-  .kommee-mobile-home-shell .sidebar.chef-sidebar .sidebar-nav { position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; z-index: 50 !important; }
+  .kommee-mobile-home-shell .sidebar.chef-sidebar .sidebar-nav { position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; z-index: 1200 !important; }
 }
 
-/* Override legacy mobile/tablet shell styles, including 641–1024px viewport widths. */
-@media (max-width: 1024px) {
+/* Override legacy phone shell styles only. */
+@media (max-width: 640px) {
   body .app-shell-root.kommee-mobile-home-shell .sidebar.chef-sidebar > .brand,
   body .metro-app-shell.kommee-mobile-home-shell .sidebar.chef-sidebar > .brand,
   body .kommee-mobile-home-shell .sidebar-brand-copy,

@@ -85,9 +85,11 @@ export async function readWorkspaceState<T>(key: string, fallback: T): Promise<T
   return data ? (data.state_value as T) : fallback;
 }
 
-export async function readWorkspaceStates(keys: readonly string[]) {
+// Return the identity used by the actual query with its results, so callers
+// cannot infer tenant identity from editable settings or a second resolution.
+export async function readWorkspaceStatesWithIdentity(keys: readonly string[]) {
   const identity = await getWorkspaceIdentity();
-  if (!identity) return new Map<string, unknown>();
+  if (!identity) return { identity: null, state: new Map<string, unknown>() };
   const { data, error } = await supabase
     .from("workspace_state")
     .select("state_key,state_value")
@@ -95,7 +97,14 @@ export async function readWorkspaceStates(keys: readonly string[]) {
     .eq("site_id", identity.siteId)
     .in("state_key", [...keys]);
   if (error) throw error;
-  return new Map((data ?? []).map((row) => [row.state_key, row.state_value]));
+  return {
+    identity,
+    state: new Map<string, unknown>((data ?? []).map((row) => [row.state_key, row.state_value])),
+  };
+}
+
+export async function readWorkspaceStates(keys: readonly string[]) {
+  return (await readWorkspaceStatesWithIdentity(keys)).state;
 }
 
 export function migrateLegacyWorkspaceState() {

@@ -7,6 +7,7 @@ export type OrderStatus = "Draft" | "Sent" | "Received" | "Completed";
 
 export type PurchaseOrderLine = {
   id: string;
+  supplierId?: string;
   ingredient: string;
   supplier: string;
   supplierProduct: string;
@@ -28,6 +29,7 @@ export type PurchaseOrderLine = {
 
 export type PurchaseOrder = {
   id: string;
+  siteId?: string;
   supplier: string;
   supplierId?: string;
   supplierEmail?: string;

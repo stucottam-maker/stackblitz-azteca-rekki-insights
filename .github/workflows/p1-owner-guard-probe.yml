@@ -1,0 +1,53 @@
+name: P1 owner invariant on disposable PostgreSQL (no deployment)
+on:
+  push:
+    branches: ['internal-p1-owner-2026-12-30']
+permissions:
+  contents: read
+jobs:
+  owner-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: synthetic_fixture_only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test candidate against production-shaped isolated schema
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          psql_fixture() { docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -U postgres -d postgres "$@"; }
+          psql_fixture < scripts/owner-guard-check/fixture.sql
+          psql_fixture < docs/release-candidates/owner-guard-v2.sql
+          psql_fixture < scripts/owner-guard-check/assertions.sql
+          run_pair() {
+            local level="$1" org="$2" a="$3" b="$4"
+            # Different membership rows; both try to remove an owner. Only one may commit.
+            set +e
+            psql_fixture -c "BEGIN ISOLATION LEVEL $level; SET LOCAL statement_timeout='12s'; UPDATE public.organisation_members SET role='member' WHERE id=$a; SELECT pg_sleep(2); COMMIT;" > /tmp/owner-a.log 2>&1 &
+            local pid_a=$!
+            psql_fixture -c "BEGIN ISOLATION LEVEL $level; SET LOCAL statement_timeout='12s'; UPDATE public.organisation_members SET role='member' WHERE id=$b; SELECT pg_sleep(2); COMMIT;" > /tmp/owner-b.log 2>&1 &
+            local pid_b=$!
+            wait "$pid_a"; local ra=$?
+            wait "$pid_b"; local rb=$?
+            set -e
+            cat /tmp/owner-a.log /tmp/owner-b.log
+            if [ "$ra" -eq 0 ] && [ "$rb" -eq 0 ]; then echo "Both removals succeeded"; exit 1; fi
+            if [ "$ra" -ne 0 ] && [ "$rb" -ne 0 ]; then echo "Neither removal succeeded"; exit 1; fi
+            grep -Eq '23514|40001' /tmp/owner-a.log /tmp/owner-b.log
+            test "$(psql_fixture -Atc "SELECT count(*) FROM public.organisation_members WHERE organisation_id=$org AND role='owner'")" = 1
+            echo "PASS: concurrent $level owner removals leave one owner"
+          }
+          run_pair "READ COMMITTED" 2 21 22
+          run_pair "REPEATABLE READ" 3 31 32

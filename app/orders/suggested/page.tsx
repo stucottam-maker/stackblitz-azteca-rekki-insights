@@ -430,6 +430,8 @@ export default function SuggestedOrdersPage() {
     setCreatingSupplier(supplier);
     setMessage("");
     try {
+      const activeWorkspace = await resolveActiveWorkspace();
+      if (!activeWorkspace) throw new Error("No active restaurant workspace");
       const lines: PurchaseOrderLine[] = items.map((item) => ({
         id: item.productId,
         ingredient: item.ingredient,
@@ -450,6 +452,7 @@ export default function SuggestedOrdersPage() {
       const created = new Date();
       const draft: PurchaseOrder = {
         id: `PO-${created.getTime()}`,
+        siteId: activeWorkspace.siteId,
         supplier,
         createdAt: created.toISOString(),
         status: "Draft",

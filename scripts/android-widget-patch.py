@@ -1,7 +1,17 @@
 from pathlib import Path
+import json
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "android-release"))
+from environment import validate
+
+config = json.loads(Path("capacitor.config.json").read_text())
+validate(config)
+app_id = config["appId"]
+origin = config["server"]["url"]
 
 ROOT = Path("android/app/src/main")
-JAVA = ROOT / "java/uk/co/kommee/app"
+JAVA = ROOT / "java" / app_id.replace(".", "/")
 RES = ROOT / "res"
 
 for path in [JAVA, RES / "layout", RES / "drawable", RES / "xml"]:
@@ -101,7 +111,7 @@ public final class WidgetSupport {
 
     static PendingIntent open(Context context, String path, int requestCode) {
         Intent intent = new Intent(context, MainActivity.class);
-        intent.setAction("uk.co.kommee.app.widget." + requestCode + "." + path);
+        intent.setAction(context.getPackageName() + ".widget." + requestCode + "." + path);
         intent.putExtra("ki_path", path);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(
@@ -431,6 +441,10 @@ public class ManagerOverviewWidget extends AppWidgetProvider {
 }
 
 for path, content in files.items():
+    if path.suffix == ".java":
+        content = content.replace("package uk.co.kommee.app;", f"package {app_id};")
+        content = content.replace('private static final String BASE_URL = "https://kommee.co.uk";',
+                                  f'private static final String BASE_URL = "{origin}";')
     path.write_text(content.strip() + "\n")
 
 manifest = ROOT / "AndroidManifest.xml"

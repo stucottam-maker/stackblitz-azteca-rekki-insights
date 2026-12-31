@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { completeRecipeCost, convertQuantity } from "../../lib/recipeQuantity";
 import { useParams } from "next/navigation";
 
 import {
@@ -53,7 +54,7 @@ type StoredRecipePayload = {
   updatedAt?: string;
 };
 
-type UnitFamily = "mass" | "volume" | "count" | "bunch" | "other";
+
 
 const ALLERGENS = [
   "Gluten",
@@ -78,43 +79,6 @@ function normalise(value?: string) {
 
 function recipeKey(name: string) {
   return `recipe:${recipeSlug(name)}`;
-}
-
-function unitFamily(unit?: string): UnitFamily {
-  const value = normalise(unit);
-  if (["g", "gram", "grams", "kg", "kilogram", "kilograms"].includes(value)) return "mass";
-  if (["ml", "millilitre", "millilitres", "l", "ltr", "litre", "litres"].includes(value)) return "volume";
-  if (["each", "ea", "unit", "units", "head", "heads", "can", "cans", "piece", "pieces", "portion", "portions", "unt"].includes(value)) return "count";
-  if (["bunch", "bunches"].includes(value)) return "bunch";
-  return "other";
-}
-
-function baseUnit(unit?: string) {
-  const value = normalise(unit);
-  if (["kg", "kilogram", "kilograms"].includes(value)) return "kg";
-  if (["g", "gram", "grams"].includes(value)) return "g";
-  if (["l", "ltr", "litre", "litres"].includes(value)) return "l";
-  if (["ml", "millilitre", "millilitres"].includes(value)) return "ml";
-  return value;
-}
-
-function convertQuantity(quantity: number, fromUnit: string, toUnit: string) {
-  const from = baseUnit(fromUnit);
-  const to = baseUnit(toUnit);
-  const fromFamily = unitFamily(fromUnit);
-  const toFamily = unitFamily(toUnit);
-
-  if (!from || !to) return null;
-  if (from === to) return quantity;
-  if (fromFamily !== toFamily) return null;
-
-  if (from === "g" && to === "kg") return quantity / 1000;
-  if (from === "kg" && to === "g") return quantity * 1000;
-  if (from === "ml" && to === "l") return quantity / 1000;
-  if (from === "l" && to === "ml") return quantity * 1000;
-
-  if (fromFamily === "count" || fromFamily === "bunch") return quantity;
-  return null;
 }
 
 function findPrice(prices: IngredientPrices, ingredient: string) {
@@ -204,7 +168,7 @@ export default function RecipeDetailPage() {
   const lineCosts = useMemo(() => {
     return ingredients.map((ingredient) => {
       const quantity = Number(ingredient.quantity ?? 0);
-      if (!quantity || quantity <= 0) {
+      if (!Number.isFinite(quantity) || quantity <= 0) {
         return { cost: null as number | null, source: "Quantity needed", detail: "" };
       }
 
@@ -213,27 +177,31 @@ export default function RecipeDetailPage() {
         if (!subRecipe) return { cost: null, source: "Sub-recipe missing", detail: "" };
         const stored = storedRecipes[recipeKey(subRecipe.name)];
         const unitCost = stored?.summary?.costPerYieldUnit ?? null;
-        if (unitCost === null || !Number.isFinite(unitCost)) {
+        if (unitCost === null || !Number.isFinite(unitCost) || unitCost < 0 || stored?.summary?.missingLineCount !== 0) {
           return { cost: null, source: "Sub-recipe not costed", detail: "" };
         }
+        const amount = convertQuantity(quantity, ingredient.unit, stored?.yieldUnit ?? subRecipe.yieldUnit ?? undefined);
+        if (amount === null || !Number.isFinite(amount * unitCost)) {
+          return { cost: null, source: "Check sub-recipe units", detail: "" };
+        }
         return {
-          cost: quantity * unitCost,
+          cost: amount * unitCost,
           source: "Sub-recipe",
           detail: `${money(unitCost)}/${stored?.yieldUnit ?? subRecipe.yieldUnit ?? "unit"}`,
         };
       }
 
       const price = findPrice(prices, ingredient.name);
-      if (!price?.price || !Number.isFinite(price.price)) {
+      if (!price?.price || !Number.isFinite(price.price) || price.price < 0) {
         return { cost: null, source: "Missing price", detail: "" };
       }
 
       const converted = convertQuantity(
         quantity,
         ingredient.unit,
-        price.unit ?? ingredient.unit
+        price.unit ?? undefined
       );
-      if (converted === null) {
+      if (converted === null || !Number.isFinite(converted * price.price)) {
         return {
           cost: null,
           source: "Unit mismatch",
@@ -258,11 +226,7 @@ export default function RecipeDetailPage() {
     });
   }, [ingredients, prices, storedRecipes, recipes]);
 
-  const totalCost = useMemo(() => {
-    if (!ingredients.length) return null;
-    const valid = lineCosts.map((line) => line.cost).filter((cost): cost is number => cost !== null);
-    return valid.length ? valid.reduce((sum, cost) => sum + cost, 0) : null;
-  }, [ingredients.length, lineCosts]);
+  const totalCost = completeRecipeCost(lineCosts.map(line => line.cost));
 
   const pricedLineCount = lineCosts.filter((line) => line.cost !== null).length;
   const missingLineCount = ingredients.length - pricedLineCount;
@@ -583,7 +547,7 @@ export default function RecipeDetailPage() {
                   <span>
                     {line.detail ||
                       (price?.price
-                        ? `${money(price.price)}/${price.unit ?? ingredient.unit}`
+                        ? `${money(price.price)}/${price.unit ?? undefined}`
                         : "No usable invoice price")}
                   </span>
                 </div>

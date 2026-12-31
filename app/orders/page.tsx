@@ -39,6 +39,7 @@ type ProductRow = {
 
 type Product = {
   id: string;
+  supplierId: string;
   supplier: string;
   ingredient: string;
   supplierProduct: string;
@@ -282,6 +283,7 @@ export default function OrdersPage() {
             return [
               {
                 id: row.id,
+                supplierId: supplierRow.id,
                 supplier: supplierRow.name,
                 ingredient: ingredientRow?.name ?? row.supplier_product_name,
                 supplierProduct: row.supplier_product_name,
@@ -363,6 +365,7 @@ export default function OrdersPage() {
       const stockItem = stock.find((item) => normalise(item.name) === normalise(product.ingredient));
       const line: PurchaseOrderLine = {
         id: product.id,
+        supplierId: product.supplierId,
         ingredient: product.ingredient,
         supplier: product.supplier,
         supplierProduct: product.supplierProduct,
@@ -575,10 +578,6 @@ export default function OrdersPage() {
     setMessage("");
     let acceptedByProvider = false;
     try {
-      const currentSettings = await readWorkspaceState<OrganisationSettings>(
-        ORGANISATION_SETTINGS_KEY,
-        settings
-      );
       const profile = supplierProfile(order.supplier);
       const prefersWhatsApp = Boolean(
         profile?.whatsapp && String(profile.orderMethod || "").toLowerCase().includes("whatsapp")
@@ -598,8 +597,6 @@ export default function OrdersPage() {
         },
         body: JSON.stringify({
           order,
-          settings: currentSettings,
-          supplierEmail: profile?.email || order.supplierEmail || "",
         }),
       });
       const payload = await response.json();
@@ -635,12 +632,18 @@ export default function OrdersPage() {
       ORGANISATION_SETTINGS_KEY,
       settings
     );
+    const activeWorkspace = await resolveActiveWorkspace();
+    if (!activeWorkspace) {
+      setMessage("No active restaurant workspace.");
+      return;
+    }
     const profile = supplierProfile(selectedSupplier);
     const created = new Date();
     const order: PurchaseOrder = {
       id: `PO-${created.getTime()}`,
+      siteId: activeWorkspace.siteId,
       supplier: selectedSupplier,
-      supplierEmail: profile?.email,
+      supplierId: selectedLines[0]?.supplierId,
       createdAt: created.toISOString(),
       status: "Draft",
       lines: selectedLines,

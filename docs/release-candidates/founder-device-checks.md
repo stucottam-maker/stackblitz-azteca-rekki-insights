@@ -1,0 +1,26 @@
+# Kommee device sign-off
+
+Record the branch commit, web deployment ID, package name, version code, device, Android version and result with each run. Use fictitious data and a capture mailbox. Keep credentials and real staff, supplier and customer records out of screenshots.
+
+## Before you start
+
+1. Confirm the exact candidate is on an approved preview that points to Kommee Test. Use the separate preview package with that origin. Production build 103 points to the public site and cannot validate unpublished code.
+2. Run on a phone and a tablet in portrait and landscape. Include a cold start, a resume after closing and an update over the previous version. Check a 16 KB Android environment if available.
+3. Use a test owner, a manager with one assigned site, a staff member and a restricted reviewer. Use two sample restaurants with different staff, invoices and price lists.
+
+## Run on each device
+
+- [ ] Dashboard loads after login. Tap the Kommee logo from Orders, Invoices, Settings and People. Confirm the dashboard opens each time. Check mobile More, tablet sidebar, Android Back, keyboard, text scaling and offline recovery.
+- [ ] Check the official logo, loading/error states and bottom controls. Record clipping, overlapping taps, debug labels or beta wording. Check Help, Privacy and Delete account routes. Check Android navigation excludes web checkout.
+- [ ] Switch restaurants while a request is pending. No previous site figures, rota, invoices, orders or widgets should be visible after switching. Reopen an old draft and confirm another site cannot send it.
+- [ ] Check People & Rotas with a published shift, an overnight shift, a draft and an empty week. Only authorised managers should see drafts. Compare with the original preview. Editing, publishing, availability and time off require separate recovery and verification.
+- [ ] Try owner removal, role changes and repeated invitations with disposable members. Check support access is hidden, the final owner survives competing requests and site access stays within the selected organisation.
+- [ ] Submit a synthetic supplier order to a controlled test inbox. Check provider acceptance, delivery event, inbox, PDF lines and total, retry and duplicate prevention. Check an invalid address, a changed address and a timeout. Never use a real supplier.
+- [ ] Upload a sample invoice twice. Deny camera permission and retry. Review missing dates, negative values and duplicate lines. Check a £12 pack of 2 × 1 kg costs £3 for 500 g. Check missing ingredients prevent a full cost. Compare stock, recipe and reporting totals.
+- [ ] With original Stripe Test mode verified, check 14-day trial, conversion, renewal, declined payment, retry, cancellation, expiry and tenant switching. Confirm entitled, expired and unrelated accounts in both UI and API. Never use live details.
+- [ ] Sign in with the reviewer credentials on a clean install. Check only Demo Kitchen is accessible, sample data loads, setup tools are hidden and no real orders, invitations or uploads leave the demo. Check logout, second login, password recovery and account deletion instructions.
+- [ ] Record any crash or cross-restaurant access as an immediate stop. Retest the exact signed Play draft after approved changes. Confirm store declarations, app-access instructions and the registered upload certificate before release.
+
+## Rollback
+
+Keep the last working release and site deployment available. Before deployment, rollback is to discard this candidate or revert its commits in reverse order. If billing enforcement is ever approved, verify a restore point and the baseline policies first. Roll back only the restrictive paid_access policies introduced by the reviewed second stage. Preserve the billing ledger and existing tenant restrictions. Android rollback requires an approved rebuild with a fresh version code.

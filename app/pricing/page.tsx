@@ -28,7 +28,7 @@ const plans = [
 
 export const metadata = {
   title: "Plans & pricing | Kommee",
-  description: "Choose a Kommee plan for your kitchen. Start with a 7-day free trial.",
+  description: "Choose a Kommee plan for your kitchen. Start with a 14-day free trial.",
 };
 
 export default function PricingPage() {
@@ -39,7 +39,7 @@ export default function PricingPage() {
           <p className="km-eyebrow"><span className="km-kicker-line" /> SIMPLE, FLEXIBLE PRICING</p>
           <h1>A plan for every kind<br className="km-desktop-only" /> of kitchen<span className="km-dot">.</span></h1>
           <p>Whether you run one bustling restaurant or a growing group, choose the Kommee plan that fits your kitchen.</p>
-          <div className="km-pricing-note"><MarketingIcon name="spark" size={18} /> 7-day free trial on every plan. Cancel before the trial ends and you won&apos;t be charged.</div>
+          <div className="km-pricing-note"><MarketingIcon name="spark" size={18} /> 14-day free trial on every plan. Cancel before the trial ends and you won&apos;t be charged.</div>
         </section>
 
         <section className="km-container km-pricing-grid" aria-label="Kommee subscription plans">
@@ -49,15 +49,17 @@ export default function PricingPage() {
               <h2>{plan.name}</h2>
               <p className="km-plan-description">{plan.summary}</p>
               <div className="km-plan-price">{plan.price}<span> / month</span></div>
-              <p className="km-plan-small">after your 7-day free trial</p>
+              <p className="km-plan-small">after your 14-day free trial</p>
               <div className="km-plan-divider" />
               <ul>{plan.features.map((feature)=><li key={feature}><MarketingIcon name="check" size={17}/>{feature}</li>)}</ul>
-              <a
+              {process.env.VERCEL_ENV !== "production" ? (
+                <p className="km-plan-small">Checkout is disabled in this test environment.</p>
+              ) : <a
                 className={plan.featured ? "km-btn km-btn-accent km-plan-cta" : "km-btn km-btn-outline km-plan-cta"}
                 href={plan.checkout}
               >
-                Start 7-day trial <MarketingIcon name="arrow" size={17}/>
-              </a>
+                Start 14-day trial <MarketingIcon name="arrow" size={17}/>
+              </a>}
             </article>
           ))}
         </section>
