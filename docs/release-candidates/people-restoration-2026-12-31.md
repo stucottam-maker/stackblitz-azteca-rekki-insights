@@ -1,0 +1,10 @@
+# People & Rotas restoration — 31 December 2026
+
+Recovered the original `/people` page/layout/styles from the archived deployment, restored navigation in desktop/tablet sidebar, phone More and both dashboards. The new route validates authenticated restaurant/site membership and active subscription; the page uses that route exclusively. Scoped reads omit non-staff organisation/site memberships, hide other staff's leave/availability and drafts from ordinary employees, and return only the signed-in employee's attendance history. Rota and leave writes are restricted to authorised roles and staff, and use the verified user's JWT with existing RLS as an additional guard. The clock panel is read-only pending verified server clock and geofence; the legacy direct attendance mutation code is deliberately not restored. The date grid now uses local calendar day boundaries and permits overnight shifts.
+
+## Release gates
+- Isolated candidate only: no production deployments, merges or database/customer data changes.
+- Existing Test `billing_access` is empty and must be populated through the verified sandbox billing lifecycle before end-to-end People access can pass. Direct Data API privileges on People/attendance tables still require dedicated billing/staff/RLS hardening; the route cannot prevent a separate client from exercising existing database grants. Do not interpret this candidate as closure of the attendance or entitlement P1s.
+- Verify actual manager and employee sessions across sites, draft publication, privacy, support-only staff, leave review, browser/device time zone and Android phone/tablet navigation. Test with a paid/trial Test fixture only; do not use production customer records.
+- Secure server-time/location attendance and configure/verify site location before enabling clock buttons. Current attendance history remains untouched.
+- Production release needs separate review and sign-off; rollback is a revert of this isolated code commit, with no schema rollback necessary.

@@ -26,12 +26,13 @@ const links: readonly NavLink[] = [
   ["▣", "Ingredients", "/ingredients"],
   ["↗", "Reports", "/reports"],
   ["✓", "Compliance", "/compliance"],
+  ["♟", "People & Rotas", "/people"],
   ["✦", "Insights", "/insights"],
   ["⚙", "Settings", "/settings"],
 ] as const;
 
 const mobilePrimaryNames = new Set(["Dashboard", "Orders", "Invoices", "Stock"]);
-const mobileMoreNames = ["Recipes", "Suppliers", "Ingredients", "Menu", "Reports", "Insights", "Compliance", "Restaurants"] as const;
+const mobileMoreNames = ["People & Rotas", "Recipes", "Suppliers", "Ingredients", "Menu", "Reports", "Insights", "Compliance", "Restaurants"] as const;
 
 function initials(name: string) {
   return name

@@ -81,6 +81,7 @@ export default function DashboardPage() {
     <div className="page metro-tile-page kommee-dashboard">
       <div className="metro-desktop-dashboard home-control-room">
         <Link href="/compliance" className="kommee-compliance-banner mb-4 flex items-center justify-between gap-4 rounded-2xl px-6 py-5 shadow-sm"><span><strong className="text-lg">✓ Compliance</strong><span className="mt-1 block text-sm">Food safety checks, records and daily logs</span></span><span aria-hidden="true" className="text-2xl">›</span></Link>
+        <Link href="/people" className="mb-4 flex items-center justify-between gap-4 rounded-2xl px-6 py-5 shadow-sm" style={{background:"#e5f0e9",color:"#173d32"}}><span><strong className="text-lg">People &amp; Rotas</strong><span className="mt-1 block text-sm">Manage shifts, attendance and time off</span></span><span aria-hidden="true" className="text-2xl">›</span></Link>
         <header className="metro-desktop-heading">
           <div><p>YOUR KITCHEN, AT A GLANCE</p><h1>Good to see you, Chef.</h1><span>Less admin. More cooking.</span></div>
           <Link href="/reports">Open full reports →</Link>
@@ -178,6 +179,12 @@ export default function DashboardPage() {
             <Link href="/compliance" style={{background:"#fff",border:"1px solid #edf0ed",borderRadius:22,minHeight:137,boxShadow:"0 4px 15px rgba(17,50,39,.06)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16,textDecoration:"none",color:"#182f27",fontWeight:750,fontSize:15,textAlign:"center",padding:12}}>
               <KommeeHomeIcon name="check" /><span>Compliance</span>
             </Link>
+            <Link href="/people" style={{background:"#fff",border:"1px solid #edf0ed",borderRadius:22,minHeight:137,boxShadow:"0 4px 15px rgba(17,50,39,.06)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16,textDecoration:"none",color:"#182f27",fontWeight:750,fontSize:15,textAlign:"center",padding:12}}>
+              <KommeeHomeIcon name="people" /><span>People &amp; Rotas</span>
+            </Link>
+            <Link href="/stock" style={{background:"#fff",border:"1px solid #edf0ed",borderRadius:22,minHeight:137,boxShadow:"0 4px 15px rgba(17,50,39,.06)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16,textDecoration:"none",color:"#182f27",fontWeight:750,fontSize:15,textAlign:"center",padding:12}}>
+              <KommeeHomeIcon name="box" /><span>Stock</span>
+            </Link>
             <Link href="/reports" style={{background:"#fff",border:"1px solid #edf0ed",borderRadius:22,minHeight:137,boxShadow:"0 4px 15px rgba(17,50,39,.06)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16,textDecoration:"none",color:"#182f27",fontWeight:750,fontSize:15,textAlign:"center",padding:12}}>
               <KommeeHomeIcon name="chart" /><span>Reports</span>
             </Link>
@@ -213,6 +220,7 @@ function DesktopKpi({ label, value, note }: { label: string; value: string; note
 
 function KommeeHomeIcon({ name, small = false }: { name: string; small?: boolean }) {
   const paths: Record<string, React.ReactNode> = {
+    people: <><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M17 4a3 3 0 0 1 0 6M17 13a5 5 0 0 1 4 5v3"/></>,
     camera: <><path d="M4 7h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13" r="4"/></>,
     cart: <><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M2 4h3l3 12h11l3-9H6"/></>,
     file: <><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v6h5M9 12h7M9 16h7"/></>,
