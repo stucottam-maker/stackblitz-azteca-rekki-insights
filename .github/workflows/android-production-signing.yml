@@ -78,6 +78,10 @@ jobs:
         with:
           name: kommee-production-unsigned
           path: ${{ runner.temp }}/unsigned
+      - uses: actions/download-artifact@v4
+        with:
+          name: kommee-production-unsigned-bundle
+          path: ${{ runner.temp }}/unsigned
       - name: Sign with original protected key and verify
         env:
           KOMMEE_KEYSTORE_BASE64: ${{ secrets.KOMMEE_KEYSTORE_BASE64 }}
@@ -97,10 +101,16 @@ jobs:
           unset KOMMEE_KEYSTORE_BASE64
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
-          python3 scripts/android-release/sign.py "$RUNNER_TEMP/unsigned/Kommee-Production-unsigned.apk" "$RUNNER_TEMP/Kommee-Production.apk" --apksigner "$APKSIGNER" --aapt "$AAPT" --keystore "$KEYSTORE" --alias "$KOMMEE_KEY_ALIAS" --cert-sha256 "$CERT_SHA256" --version-code "$VERSION_CODE"
+          python3 scripts/android-release/sign.py "$RUNNER_TEMP/unsigned/Kommee-Production-unsigned.apk" "$RUNNER_TEMP/Kommee-Production.apk" --unsigned-aab "$RUNNER_TEMP/unsigned/Kommee-Production-unsigned.aab" --output-aab "$RUNNER_TEMP/Kommee-Production.aab" --apksigner "$APKSIGNER" --aapt "$AAPT" --keystore "$KEYSTORE" --alias "$KOMMEE_KEY_ALIAS" --cert-sha256 "$CERT_SHA256" --version-code "$VERSION_CODE"
       - uses: actions/upload-artifact@v4
         with:
           name: kommee-production-signed
           path: ${{ runner.temp }}/Kommee-Production.apk
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kommee-production-signed-bundle
+          path: ${{ runner.temp }}/Kommee-Production.aab
           if-no-files-found: error
           retention-days: 7

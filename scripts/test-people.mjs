@@ -23,7 +23,7 @@ export function createClient(url,key,options){
     return {
       select(fields){state[table]=fields;return this},
       eq(k,v){if(table==='rota_shifts')state.filters[k]=v;return this},
-      maybeSingle(){return {data:{is_staff:!state.support}}},
+      maybeSingle(){return {data:{is_staff:table==="site_memberships" ? !state.siteSupport : !state.support}}},
       gt(){return this},lt(){return this},order(){return this},
       limit(){return {data:state.shifts,error:state.error}},
       in(k,ids){state.ids=ids;return {data:[{id:'team',full_name:'Staff'}]}}
@@ -41,17 +41,17 @@ test('denied workspace never reads shifts',async()=>{
   state.deny=false;
 });
 test('rotas use authenticated RLS and the verified site, with no staff contact details',async()=>{
-  state.shifts=[{id:'one',user_id:'self'},{id:'two',user_id:'team'}];
+  state.shifts=[{id:'one',status:'published',user_id:'self'},{id:'two',status:'published',user_id:'team'}];
   const response=await load();
   assert.equal(response.status,200);
   assert.match(response.headers.get('cache-control'),/no-store/);
-  assert.deepEqual(state.filters,{organisation_id:'org',site_id:'site'});
+  assert.deepEqual(state.filters,{organisation_id:'org',site_id:'site',status:'published'});
   assert.equal(state.bearer,'Bearer synthetic');
   assert.equal(state.profiles,'id,full_name');
   assert.doesNotMatch(state.rota_shifts,/notes|email/);
   const result=await response.json();
   assert.equal(result.canManage,false);
-  assert.deepEqual(result.shifts,[{id:'one',name:'You'},{id:'two',name:'Staff'}]);
+  assert.deepEqual(result.shifts,[{id:'one',status:'published',name:'You'},{id:'two',status:'published',name:'Staff'}]);
 });
 test('failed shift query cannot masquerade as empty week',async()=>{
   state.error=true;
@@ -62,4 +62,20 @@ test('support-only users cannot read a rota',async()=>{
   state.support=true;
   state.error=false;
   assert.equal((await load()).status,403);
+});
+
+test('site support access cannot read published shifts',async()=>{
+  Object.assign(state,{support:false,siteSupport:true,error:false});
+  assert.equal((await load()).status,403);
+  state.siteSupport=false;
+});
+test('draft names are excluded before profile lookup for ordinary staff',async()=>{
+  state.shifts=[{id:'draft',user_id:'private',status:'draft'},{id:'one',user_id:'self',status:'published'}];
+  const staff=await (await load()).json();
+  assert.deepEqual(staff.shifts.map(row=>row.id),['one']);
+  assert.deepEqual(state.ids,['self']);
+  state.role='owner';
+  const owner=await (await load()).json();
+  assert.equal(owner.canManage,true);
+  assert.equal(owner.shifts.length,2);
 });

@@ -16,6 +16,28 @@ PREVIEW = next(iter(APPROVED_TEST_ORIGINS))
 
 
 class BuildIsolation(unittest.TestCase):
+    def test_used_version_is_refused_before_signing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run([
+                sys.executable, ROOT / "scripts/android-release/sign.py", "input.apk", "out.apk",
+                "--apksigner", "unused", "--aapt", "unused", "--keystore", "absent",
+                "--alias", "unused", "--cert-sha256", "0" * 64, "--version-code", "103",
+            ], cwd=tmp, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("103", result.stderr)
+
+    def test_app_bundle_layout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "fixture.aab"
+            config = configure(SOURCE, "production")
+            with ZipFile(bundle, "w") as archive:
+                archive.writestr("base/assets/capacitor.config.json", json.dumps(config))
+                archive.writestr("base/dex/classes.dex", PRODUCTION_ORIGIN)
+            self.assertEqual(verify(bundle, "production"), config)
+            with self.assertRaises(ValueError):
+                verify(bundle, "test")
+
+
     def test_production(self):
         original = copy.deepcopy(SOURCE)
         c = configure(SOURCE, "production")

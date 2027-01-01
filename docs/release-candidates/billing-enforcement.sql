@@ -27,7 +27,8 @@ begin
   foreach relation in array array['workspace_state','ingredients','suppliers','supplier_products',
     'ingredient_prices','invoices','invoice_extraction_jobs','compliance_checks',
     'compliance_checklist_submissions','inbound_invoice_routes','inbound_invoice_emails',
-    'compliance_equipment','compliance_extra_records']
+    'compliance_equipment','compliance_extra_records',
+    'rota_shifts','staff_availability','time_entries','time_off_requests']
   loop
     -- These two legacy extensions are present only in some installations.
     if relation in ('compliance_equipment','compliance_extra_records')

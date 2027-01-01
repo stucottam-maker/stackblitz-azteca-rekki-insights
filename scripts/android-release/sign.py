@@ -15,12 +15,20 @@ parser.add_argument("--keystore", required=True, type=Path)
 parser.add_argument("--alias", required=True)
 parser.add_argument("--cert-sha256", required=True, help="Previously registered signing/upload certificate SHA-256")
 parser.add_argument("--version-code", required=True, type=int)
+parser.add_argument("--unsigned-aab", type=Path)
+parser.add_argument("--output-aab", type=Path)
 args = parser.parse_args()
+if bool(args.unsigned_aab) != bool(args.output_aab):
+    parser.error("Supply both App Bundle paths together")
+if args.output_aab:
+    if args.output_aab.exists() or args.output_aab.resolve() == args.output_apk.resolve():
+        parser.error("A separate, unused bundle output is required")
+    verify(args.unsigned_aab, "production")
 fingerprint = re.sub(r"[:\s]", "", args.cert_sha256).lower()
 if not re.fullmatch(r"[a-f0-9]{64}", fingerprint):
     parser.error("Expected an existing certificate fingerprint")
-if args.version_code <= 102:
-    parser.error("Version code must exceed observed Play version 102; check latest Play upload first")
+if args.version_code <= 103:
+    parser.error("Version code must exceed observed Play version 103; check latest Play upload first")
 if args.output_apk.exists() or not args.keystore.is_file():
     parser.error("Output must not exist and original key must be available")
 if not all(os.environ.get(name) for name in ("KOMMEE_KEYSTORE_PASSWORD", "KOMMEE_KEY_PASSWORD")):
@@ -48,7 +56,22 @@ try:
     if [x.lower() for x in actual] != [fingerprint]:
         raise ValueError("APK signer fingerprint mismatch")
     verify(args.output_apk, "production")
+    if args.output_aab:
+        # Both artefacts come from the same protected Gradle invocation.
+        # JAR signing is separate from APK signing. Verify every entry against
+        # the exact alias whose certificate was checked above.
+        store = ["-keystore", args.keystore, "-storepass:env", "KOMMEE_KEYSTORE_PASSWORD"]
+        subprocess.run([
+            "jarsigner", *store, "-keypass:env", "KOMMEE_KEY_PASSWORD",
+            "-signedjar", args.output_aab, args.unsigned_aab, args.alias,
+        ], check=True)
+        subprocess.run([
+            "jarsigner", "-verify", "-strict", *store, args.output_aab, args.alias,
+        ], check=True)
+        verify(args.output_aab, "production")
 except Exception:
+    if args.output_aab:
+        args.output_aab.unlink(missing_ok=True)
     args.output_apk.unlink(missing_ok=True)
     raise
 print("Verified production APK signature, certificate, package, version and packaged origin.")

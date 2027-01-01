@@ -15,7 +15,7 @@ parser.add_argument("--kind", choices=["production", "test"], default="productio
 parser.add_argument("--preview-url")
 args = parser.parse_args()
 out = args.directory.resolve()
-if not 1 <= args.version_code <= 2100000000:
+if not 1 <= args.version_code <= 2100000000 or (args.kind == "production" and args.version_code <= 103):
     parser.error("Invalid Play version code")
 try:
     config = configure(json.loads((root / "capacitor.config.json").read_text()), args.kind, args.preview_url)

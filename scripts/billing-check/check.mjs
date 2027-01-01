@@ -7,6 +7,7 @@ const a='10000000-0000-4000-8000-000000000001', b='10000000-0000-4000-8000-00000
 const foreign='10000000-0000-4000-8000-000000000003';
 const tables = 'workspace_state ingredients suppliers supplier_products ingredient_prices invoices invoice_extraction_jobs compliance_checks compliance_checklist_submissions inbound_invoice_routes inbound_invoice_emails compliance_equipment compliance_extra_records'.split(' ');
 if (!extensions) tables.splice(-2);
+tables.push('rota_shifts','staff_availability','time_entries','time_off_requests');
 const children=['invoice_lines','inbound_invoice_attachments'];
 await db.exec(`create role authenticated; create role anon; create role service_role; create schema private;
 create function private.is_org_member(org uuid) returns boolean language sql as 'select org <> ''${foreign}''::uuid';
