@@ -41,6 +41,7 @@ jobs:
           node scripts/billing-check/attendance.mjs
           node scripts/billing-check/people-access.mjs
           node scripts/billing-check/connect-access.mjs
+          node scripts/billing-check/stage2.mjs
       - name: Android environment isolation tests (no signing)
         run: python3 -m unittest discover -s scripts/android-release -p test_environment.py -v
       - name: Lint
