@@ -37,6 +37,7 @@ function PeopleWorkspace() {
   const requestVersion = useRef(0);
   const [isManager, setIsManager] = useState(false);
   const [canWork, setCanWork] = useState(false);
+  const [attendanceReady, setAttendanceReady] = useState(false);
   const [hasData, setHasData] = useState(false);
   const [tab, setTab] = useState<Tab>("rota");
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
@@ -91,24 +92,26 @@ function PeopleWorkspace() {
       setUserId(data.userId);
       setIsManager(data.canManage === true);
       setCanWork(data.canWork === true);
+      setAttendanceReady(data.attendanceReady === true);
       setShiftDraft(draft => ({ ...draft, user_id: data.team.some((member: TeamMember) => member.user_id === draft.user_id) ? draft.user_id : data.team[0]?.user_id ?? "" }));
       setHasData(true);
     } catch (error) {
       if (version !== requestVersion.current) return;
       setTeam([]); setShifts([]); setAvailability([]); setTimeOff([]); setEntries([]);
-      setIsManager(false); setCanWork(false);
+      setIsManager(false); setCanWork(false); setAttendanceReady(false);
       setMessage(error instanceof Error ? error.message : "Could not load your team.");
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
   }, [callPeople, weekStart]);
 
+  const invalidateLoad = useCallback(() => { requestVersion.current++; }, []);
   useEffect(() => {
     // Defer the initial load; invalidate pending requests when the week changes or
     // the workspace component is removed. No stale data is shown after failed loads.
     const timer = window.setTimeout(() => { setMessage(""); void loadData(); }, 0);
-    return () => { window.clearTimeout(timer); requestVersion.current++; };
-  }, [loadData]);
+    return () => { window.clearTimeout(timer); invalidateLoad(); };
+  }, [loadData, invalidateLoad]);
 
   async function mutate(action: Record<string, unknown>, success: string) {
     if (busy || loading || !hasData) return;
@@ -141,6 +144,25 @@ function PeopleWorkspace() {
     await mutate({ action: "publishRota", ids }, "Rota published to the team.");
   }
 
+  async function toggleClock() {
+    if (busy || loading || !hasData || !canWork || !attendanceReady) return;
+    if (!navigator.geolocation) { setMessage("Location is not available on this device."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+      });
+      // Geolocation coordinates are sent only on an explicit clock action.
+      // Database and API enforce the site and accuracy boundary again.
+      await callPeople(null, { action: "clockAttendance", direction: currentEntry ? "out" : "in",
+        entryId: currentEntry?.id ?? null, latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy });
+      setMessage(currentEntry ? "You’re clocked out." : "You’re clocked in.");
+      await loadData();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to verify your location. Check precise location permission and try again.");
+    } finally { setBusy(false); }
+  }
+
   async function saveAvailability(event: FormEvent) {
     event.preventDefault();
     if (!canWork) return;
@@ -167,7 +189,7 @@ function PeopleWorkspace() {
     </header>
     <nav className="people-tabs" aria-label="People tools">{([ ["rota", "Rota"], ["clock", "Clock in/out"], ["availability", "Availability & leave"] ] as const).map(([value, label]) => <button key={value} className={tab === value ? "active" : ""} onClick={() => setTab(value)}>{label}</button>)}</nav>
     {message && <p className="people-message" role="status">{message}</p>}
-    {loading ? <div className="people-loading">Loading your team…</div> : !hasData ? <div className="people-empty"><button className="people-button" onClick={() => void loadData()}>Retry</button></div> : <>
+    {loading ? <div className="people-loading">Loading your team…</div> : !hasData ? <div className="people-empty"><button className="people-button" onClick={() => { setMessage(""); void loadData(); }}>Retry</button></div> : <>
       {tab === "rota" && <>
         <section className="rota-toolbar"><button aria-label="Previous week" disabled={busy} onClick={() => { setHasData(false); setShiftOpen(false); setWeekStart(addDays(weekStart, -7)); }}>‹</button><div><strong>{weekStart.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – {days[6].toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</strong><span>{shifts.some((shift) => shift.status === "draft") ? "Draft changes" : "Published"}</span></div><button aria-label="Next week" disabled={busy} onClick={() => { setHasData(false); setShiftOpen(false); setWeekStart(addDays(weekStart, 7)); }}>›</button><div className="rota-summary"><span>{shifts.length} shifts</span><span>{totalHours.toFixed(1)} scheduled hours</span></div></section>
         <section className="rota-board" aria-label="Weekly rota">
@@ -176,7 +198,7 @@ function PeopleWorkspace() {
         </section>
       </>}
       {tab === "clock" && <section className="clock-layout">
-        <article className={`clock-card ${currentEntry ? "working" : ""}`}><div className="clock-icon">◷</div><p>{currentEntry ? "Shift in progress" : "Ready for your shift?"}</p><h2>{new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</h2><span>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</span>{currentEntry && <div className="clock-since">Clocked in at {displayTime(currentEntry.clocked_in_at)}</div>}<button disabled aria-disabled="true">{currentEntry ? "Clock out" : "Clock in"}</button><small>{canWork ? "Secure attendance is temporarily unavailable. Existing clock records are preserved." : "This account is not assigned as staff at this site."}</small></article>
+        <article className={`clock-card ${currentEntry ? "working" : ""}`}><div className="clock-icon">◷</div><p>{currentEntry ? "Shift in progress" : "Ready for your shift?"}</p><h2>{new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</h2><span>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</span>{currentEntry && <div className="clock-since">Clocked in at {displayTime(currentEntry.clocked_in_at)}</div>}<button disabled={busy || !canWork || !attendanceReady} onClick={() => void toggleClock()}>{currentEntry ? "Clock out" : "Clock in"}</button><small>{!canWork ? "This account is not assigned as staff at this site." : attendanceReady ? "Clock in or out at the restaurant. Precise location is checked only when you use the button." : "Secure attendance is temporarily unavailable. Existing clock records are preserved."}</small></article>
         <article className="people-panel"><h2>Recent time</h2><p>Your latest clock records</p><div className="time-list">{entries.filter((entry) => entry.user_id === userId).slice(0, 8).map((entry) => <div key={entry.id}><span>{new Date(entry.clocked_in_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span><strong>{displayTime(entry.clocked_in_at)} – {entry.clocked_out_at ? displayTime(entry.clocked_out_at) : "Now"}</strong></div>)}</div></article>
       </section>}
       {tab === "availability" && <section className="availability-layout">

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { peoplePermissions, validDay, validTime, validUuid } from "../app/lib/peopleAccess.ts";
+import { peoplePermissions, validDay, validTime, validUuid, validAttendanceCoordinates } from "../app/lib/peopleAccess.ts";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const member = (user_id, role = "member", is_staff = true) => ({ user_id, role, is_staff });
 test("support-only founder can manage but cannot appear in staff roster", () => {
@@ -38,4 +38,10 @@ test("People frontend never writes directly to database; legacy attendance is fa
   assert.match(route, /context\.organisationId !== organisationId \|\| context\.siteId !== siteId/);
   assert.match(route, /if \(!canManage\) shifts = shifts\.eq\("status", "published"\)/);
   assert.match(route, /availability = availability\.eq\("user_id", user\.id\); leave = leave\.eq\("user_id", user\.id\)/);
+});
+
+
+test("GPS validation is fail-closed on ranges, types and precision", () => {
+  assert.equal(validAttendanceCoordinates(51.5,-0.1,5),true);
+  for(const args of [[91,0,5],[0,181,5],[0,0,0],[0,0,51],[NaN,0,5],[0,Infinity,5],["51",0,5]]) assert.equal(validAttendanceCoordinates(...args),false);
 });

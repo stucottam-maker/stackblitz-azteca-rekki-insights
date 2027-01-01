@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireOrganisation, serviceSupabase } from "../../lib/serverAuth";
 import { requireKommeeSupabaseUrl } from "../../lib/kommeeSupabase";
-import { peoplePermissions, validDay, validTime, validUuid } from "../../lib/peopleAccess";
+import { peoplePermissions, validDay, validTime, validUuid, validAttendanceCoordinates } from "../../lib/peopleAccess";
 
 export const dynamic = "force-dynamic";
 const fail = (status: number, message: string): never => { throw Object.assign(new Error(message), { status }); };
@@ -51,7 +51,11 @@ export async function GET(request: Request) {
       Date.parse(lastDay! + "T00:00:00Z") - Date.parse(firstDay! + "T00:00:00Z") !== 7 * 86400000) fail(400, "Choose a valid rota week.");
     const { scope, canManage, canWork, team, user } = context;
     const ids = team.map(member => member.user_id);
-    if (!ids.length) return reply({ team: [], shifts: [], availability: [], timeOff: [], entries: [], canManage, canWork, userId: user.id });
+    if (!ids.length) return reply({ team: [], shifts: [], availability: [], timeOff: [], entries: [], canManage, canWork, attendanceReady: false, userId: user.id });
+    // Until the reviewed migration and verified site configuration exist,
+    // the clock is disabled without breaking the rest of the People route.
+    const config = canWork ? await serviceSupabase.from("site_attendance_settings").select("enabled").eq("site_id", scope.site_id).eq("enabled", true).limit(1) : null;
+    const attendanceReady = Boolean(config && !config.error && config.data?.[0]?.enabled === true);
     let shifts = serviceSupabase.from("rota_shifts").select("id,user_id,starts_at,ends_at,role_label,status").match(scope)
       .in("user_id", ids).gte("starts_at", start.toISOString()).lt("starts_at", end.toISOString()).order("starts_at");
     if (!canManage) shifts = shifts.eq("status", "published");
@@ -67,7 +71,7 @@ export async function GET(request: Request) {
     ]);
     const names = new Map((checked(profiles) ?? []).map(profile => [profile.id, profile.full_name]));
     return reply({ team: team.map(member => ({ user_id: member.user_id, role: member.role, profiles: { full_name: names.get(member.user_id) ?? null } })),
-      shifts: checked(rota), availability: checked(available), timeOff: checked(timeOff), entries: checked(entries), canManage, canWork, userId: user.id });
+      shifts: checked(rota), availability: checked(available), timeOff: checked(timeOff), entries: checked(entries), canManage, canWork, attendanceReady, userId: user.id });
   } catch (error) { return failure(error); }
 }
 
@@ -83,6 +87,37 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object" || Array.isArray(body)) fail(400, "Invalid request.");
     const context = await access(request, body.organisationId, body.siteId);
     const { scope, canManage, canWork, user, team, token } = context;
+    if (body.action === "clockAttendance") {
+      if (!canWork) fail(403, "Only assigned staff can clock in or out.");
+      const direction = body.direction;
+      const expected = body.entryId ?? null;
+      if ((direction !== "in" && direction !== "out") ||
+        (direction === "in" && expected !== null) ||
+        (direction === "out" && !validUuid(expected))) fail(400, "Invalid attendance action.");
+      if (!validAttendanceCoordinates(body.latitude, body.longitude, body.accuracy)) fail(400, "A reliable location fix is required. Try again with precise location enabled.");
+      const result = await serviceSupabase.rpc("kommee_clock_attendance", {
+        p_organisation_id: scope.organisation_id, p_site_id: scope.site_id, p_user_id: user.id,
+        p_action: direction, p_expected_entry_id: expected, p_latitude: body.latitude, p_longitude: body.longitude, p_accuracy: body.accuracy,
+      });
+      if (result.error) {
+        const errors: Record<string, [number, string]> = {
+          attendance_not_allowed: [403, "You are not assigned as staff at this site."],
+          attendance_subscription_required: [402, "An active subscription is required."],
+          attendance_not_configured: [503, "Secure attendance has not been configured for this restaurant."],
+          attendance_location_invalid: [400, "Location accuracy is insufficient. Please try again."],
+          attendance_invalid_action: [400, "Invalid attendance action."],
+          attendance_outside_zone: [403, "You must be within the restaurant’s approved clock-in area."],
+          attendance_already_open: [409, "You already have an open shift. Refresh your attendance before trying again."],
+          attendance_stale_entry: [409, "That attendance entry is no longer open. Refresh and try again."],
+          attendance_invalid_sequence: [409, "This entry needs to be reviewed by a manager."],
+        };
+        const known = errors[result.error.message];
+        if (known) fail(known[0], known[1]);
+        fail(503, "Secure attendance is temporarily unavailable. No successful clock has been confirmed.");
+      }
+      if (!validUuid(result.data)) fail(503, "Attendance was not confirmed. Refresh before trying again.");
+      return reply({ ok: true, entryId: result.data });
+    }
     // Use the verified employee's token for writes so existing database RLS remains
     // a second check on access. Service access is only used for explicitly scoped reads.
     const client = createClient(requireKommeeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL),

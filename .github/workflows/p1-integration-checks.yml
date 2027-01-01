@@ -38,6 +38,7 @@ jobs:
         run: |
           npm ci --prefix scripts/billing-check --ignore-scripts --no-audit --no-fund
           node scripts/billing-check/check.mjs
+          node scripts/billing-check/attendance.mjs
       - name: Android environment isolation tests (no signing)
         run: python3 -m unittest discover -s scripts/android-release -p test_environment.py -v
       - name: Lint

@@ -22,3 +22,10 @@ export function validDay(value: unknown): value is string {
 export function validTime(value: unknown): value is string {
   return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
+
+
+export function validAttendanceCoordinates(latitude: unknown, longitude: unknown, accuracy: unknown): boolean {
+  return typeof latitude === "number" && Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 &&
+    typeof longitude === "number" && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180 &&
+    typeof accuracy === "number" && Number.isFinite(accuracy) && accuracy > 0 && accuracy <= 50;
+}
