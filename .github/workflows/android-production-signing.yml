@@ -2,6 +2,7 @@ name: Kommee production Android signing (no deployment)
 on:
   push:
     branches:
+      - internal-p1-qa-20270102
       - fix/android-production-test-isolation-2026-12-28
   workflow_dispatch:
     inputs:

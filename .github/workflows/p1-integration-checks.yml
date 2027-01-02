@@ -3,7 +3,7 @@ name: P1 integration checks (no deployment)
 on:
   workflow_dispatch:
   push:
-    branches: ['dev/play-p1-integration-2026-12-19', 'internal-p1-ci-2026-12-30']
+    branches: ['dev/play-p1-integration-2026-12-19', 'internal-p1-ci-2026-12-30', 'internal-p1-qa-20270102']
 
 permissions:
   contents: read
@@ -49,5 +49,7 @@ jobs:
         if: always()
         run: |
           npm audit --audit-level=moderate
+          npm audit --prefix scripts/android-release --audit-level=moderate
+          npm audit --prefix scripts/billing-check --audit-level=moderate
           npm exec --yes --package=pnpm@10.28.2 -- pnpm install --lockfile-only --frozen-lockfile --ignore-scripts
           npm exec --yes --package=pnpm@10.28.2 -- pnpm audit --audit-level moderate
