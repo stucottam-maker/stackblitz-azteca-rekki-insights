@@ -58,7 +58,7 @@ jobs:
       - name: Enforce Kommee native application identity
         run: |
           set -euo pipefail
-          python - <<'PY'
+          python3 - <<'PY'
           from pathlib import Path
           import re, json
           app_name = json.loads(Path("capacitor.config.json").read_text())["appName"]
@@ -80,7 +80,7 @@ jobs:
       - name: Declare Android camera permission
         run: |
           set -euo pipefail
-          python - <<'PY'
+          python3 - <<'PY'
           from pathlib import Path
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
@@ -194,7 +194,7 @@ jobs:
           </layer-list>
           EOF
 
-          python - <<'PY'
+          python3 - <<'PY'
           from pathlib import Path
 
           res = Path("android/app/src/main/res")
@@ -213,7 +213,7 @@ jobs:
           PY
 
       - name: Add Kommee Android home widgets
-        run: python scripts/android-widget-patch.py
+        run: python3 scripts/android-widget-patch.py
 
       - name: Set independent test version
         env:
